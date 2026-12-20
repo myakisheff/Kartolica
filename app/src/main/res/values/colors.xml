@@ -7,4 +7,27 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Бренд -->
+    <color name="brand_teal">#2C6E63</color>          <!-- доминанта: шапки, кнопки, FAB -->
+    <color name="brand_teal_dark">#1F4F47</color>     <!-- нажатые состояния, тёмная тема -->
+    <color name="brand_teal_light">#A8C8BF</color>    <!-- заливки, чипы фона -->
+    <color name="brand_coral">#E2725B</color>         <!-- акцент: до 5–10% экрана -->
+    <color name="brand_coral_dark">#C25A45</color>
+
+    <!-- Поверхности -->
+    <color name="background_cream">#F9F3E7</color>    <!-- фон экранов -->
+    <color name="surface_light">#FFFDF7</color>       <!-- карточки, диалоги -->
+    <color name="divider_warm">#E2DACB</color>
+    <color name="gray_warm">#8A8579</color>           <!-- вторичный текст, неактивные элементы -->
+
+    <!-- Текст -->
+    <color name="text_graphite">#33322E</color>       <!-- основной текст -->
+    <color name="text_secondary">#6B665C</color>
+    <color name="text_on_brand">#F9F3E7</color>       <!-- текст на чироке -->
+
+    <!-- Состояния -->
+    <color name="sync_pending">#E2A93B</color>        <!-- «ожидает отправки» -->
+    <color name="sync_error">#B3402E</color>
+    <color name="sync_ok">#3E7C4F</color>
 </resources>

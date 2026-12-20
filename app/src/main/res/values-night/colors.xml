@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background_cream">#1B2622</color>
+    <color name="surface_light">#24332E</color>
+    <color name="divider_warm">#3A4A44</color>
+    <color name="gray_warm">#9AA39D</color>
+    <color name="text_graphite">#EDE8DC</color>
+    <color name="text_secondary">#B5B0A3</color>
+    <color name="text_on_brand">#EDE8DC</color>
+</resources>
