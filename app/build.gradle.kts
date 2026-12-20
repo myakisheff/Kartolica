@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -11,12 +13,24 @@ android {
 
     defaultConfig {
         applicationId = "com.example.kartolica"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        fun loadProps(name: String): Properties {
+            val file = rootProject.file(name)
+            return Properties().apply {
+                if (file.exists()) file.inputStream().use { load(it) }
+            }
+        }
+
+        val keys = loadProps("keys.properties")
+        val mapkitApiKey: String = keys.getProperty("MAPKIT_API_KEY") ?: ""
+
+        manifestPlaceholders["MAPKIT_API_KEY"] = mapkitApiKey
     }
 
     buildTypes {
