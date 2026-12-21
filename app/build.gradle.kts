@@ -34,6 +34,8 @@ android {
             "MAPKIT_API_KEY",
             "\"${keysProperties.getProperty("MAPKIT_API_KEY", "")}\""
         )
+        buildConfigField("String", "SUPABASE_URL", "\"${keysProperties["SUPABASE_URL"]}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${keysProperties["SUPABASE_ANON_KEY"]}\"")
     }
 
     buildTypes {
@@ -64,8 +66,9 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.room3.common)
+    implementation(libs.androidx.room3.runtime)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
@@ -75,4 +78,13 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.maps.mobile)
+
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+
+    // supabase
+    implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
+    implementation(libs.postgrest.kt)
+
+    // Ktor — движок для сети (нужен supabase-kt 3.x)
+    implementation("io.ktor:ktor-client-android:3.6.3")
 }
