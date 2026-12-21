@@ -1,4 +1,4 @@
-package com.example.kartolica
+package com.kartolika.app
 
 import org.junit.Test
 

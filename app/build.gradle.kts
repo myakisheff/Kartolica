@@ -5,14 +5,23 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val keysProperties = Properties().apply {
+    val file = rootProject.file("keys.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 android {
-    namespace = "com.example.kartolica"
+    namespace = "com.kartolika.app"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
-        applicationId = "com.example.kartolica"
+        applicationId = "com.kartolika.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -20,17 +29,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        fun loadProps(name: String): Properties {
-            val file = rootProject.file(name)
-            return Properties().apply {
-                if (file.exists()) file.inputStream().use { load(it) }
-            }
-        }
-
-        val keys = loadProps("keys.properties")
-        val mapkitApiKey: String = keys.getProperty("MAPKIT_API_KEY") ?: ""
-
-        manifestPlaceholders["MAPKIT_API_KEY"] = mapkitApiKey
+        buildConfigField(
+            "String",
+            "MAPKIT_API_KEY",
+            "\"${keysProperties.getProperty("MAPKIT_API_KEY", "")}\""
+        )
     }
 
     buildTypes {
@@ -47,6 +50,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -59,6 +63,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.navigation.compose)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -67,5 +72,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.maps.mobile)
 }

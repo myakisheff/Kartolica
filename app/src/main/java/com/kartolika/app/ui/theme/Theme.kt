@@ -1,0 +1,81 @@
+package com.kartolika.app.ui.theme
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+
+private val LightColorScheme = lightColorScheme(
+    primary = BrandTeal,
+    onPrimary = TextOnBrand,
+    primaryContainer = BrandTealLight,
+    onPrimaryContainer = BrandTealDark,
+
+    secondary = BrandCoral,
+    onSecondary = TextOnBrand,
+    tertiary = BrandCoralDark,
+
+    background = BackgroundCream,
+    onBackground = TextGraphite,
+    surface = SurfaceLight,
+    onSurface = TextGraphite,
+    surfaceVariant = DividerWarm,
+    onSurfaceVariant = TextSecondary,
+    outline = GrayWarm,
+
+    error = SyncError,
+    onError = onErrorLight
+)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = BrandTealLight,
+    onPrimary = BrandTealDark,
+    primaryContainer = BrandTeal,
+    onPrimaryContainer = BrandTealLight,
+
+    secondary = BrandCoral,
+    onSecondary = BackgroundDark,
+    tertiary = BrandCoralDark,
+
+    background = BackgroundDark,
+    onBackground = onBackgroundDark,
+    surface = SurfaceDark,
+    onSurface = onSurfaceDark,
+    surfaceVariant = DividerWarmDark,
+    onSurfaceVariant = onSurfaceVariantDark,
+    outline = GrayWarm,
+
+    error = SyncError,
+    onError = onErrorDark
+)
+
+@Composable
+fun KartolicaTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    // Dynamic color is available on Android 12+
+    dynamicColor: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    /*val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+
+        darkTheme -> DarkColorScheme
+        else -> LightColorScheme
+    } */
+
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        content = content
+    )
+}
