@@ -1,0 +1,193 @@
+package com.kartolika.app.data.remote
+
+import com.kartolika.app.data.local.entity.MapEntity
+import com.kartolika.app.data.local.entity.MarkerEntity
+import com.kartolika.app.domain.model.MapMarkerModel
+import com.kartolika.app.domain.model.MapModel
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import java.time.Instant
+import java.time.OffsetDateTime
+
+
+// Контракт синхронизации
+
+object SyncTables {
+    const val MAPS = "maps"
+    const val MARKERS = "markers"
+}
+
+object SyncOps {
+    const val UPSERT = "UPSERT"
+    const val DELETE = "DELETE"
+}
+
+/** Общая конфигурация сериализации для очереди и сети. */
+val supabaseJson: Json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+// Времена: Supabase отдаёт/принимает timestamptz как ISO-8601 строки
+
+fun Long.toIsoTimestamp(): String = Instant.ofEpochMilli(this).toString()
+
+fun String.toEpochMillis(): Long = OffsetDateTime.parse(this).toInstant().toEpochMilli()
+
+fun String?.toJsonElementOrNull(): JsonElement? =
+    runCatching { this?.let { supabaseJson.parseToJsonElement(it) } }.getOrNull()
+
+// DTO таблицы maps
+
+@kotlinx.serialization.Serializable
+data class MapDto(
+    @SerialName("id") val id: String,
+    @SerialName("owner") val owner: String,
+    @SerialName("title") val title: String,
+    @SerialName("template") val template: String,
+    @SerialName("color") val color: String? = null,
+    @SerialName("icon") val icon: String? = null,
+    @SerialName("share_code") val shareCode: String? = null,
+    @SerialName("is_published") val isPublished: Boolean = false,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+)
+
+// DTO таблицы markers
+
+@kotlinx.serialization.Serializable
+data class MarkerDto(
+    @SerialName("id") val id: String,
+    @SerialName("map_id") val mapId: String,
+    @SerialName("author") val author: String,
+    @SerialName("lat") val lat: Double,
+    @SerialName("lng") val lng: Double,
+    @SerialName("category") val category: String? = null,
+    /** jsonb: на принимающей стороне — произвольный JSON. */
+    @SerialName("payload") val payload: JsonElement? = null,
+    @SerialName("photo_path") val photoPath: String? = null,
+    @SerialName("photo_width") val photoWidth: Int? = null,
+    @SerialName("photo_height") val photoHeight: Int? = null,
+    @SerialName("client_updated_at") val clientUpdatedAt: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+)
+
+// Мапперы: Entity <-> Domain <-> DTO
+
+fun MapEntity.toDomain(): MapModel = MapModel(
+    id = id,
+    owner = owner,
+    title = title,
+    template = template,
+    color = color,
+    icon = icon,
+    shareCode = shareCode,
+    isPublished = isPublished,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MapModel.toEntity(): MapEntity = MapEntity(
+    id = id,
+    owner = owner,
+    title = title,
+    template = template,
+    color = color,
+    icon = icon,
+    shareCode = shareCode,
+    isPublished = isPublished,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MapModel.toDto(): MapDto = MapDto(
+    id = id,
+    owner = owner,
+    title = title,
+    template = template,
+    color = color,
+    icon = icon,
+    shareCode = shareCode,
+    isPublished = isPublished,
+    createdAt = createdAt.toIsoTimestamp(),
+    updatedAt = updatedAt.toIsoTimestamp(),
+)
+
+fun MapDto.toEntity(): MapEntity = MapEntity(
+    id = id,
+    owner = owner,
+    title = title,
+    template = template,
+    color = color,
+    icon = icon,
+    shareCode = shareCode,
+    isPublished = isPublished,
+    createdAt = createdAt.toEpochMillis(),
+    updatedAt = updatedAt.toEpochMillis(),
+)
+
+fun MarkerEntity.toDomain(): MapMarkerModel = MapMarkerModel(
+    id = id,
+    mapId = mapId,
+    author = author,
+    lat = lat,
+    lng = lng,
+    category = category,
+    payload = payload,
+    photoPath = photoPath,
+    photoWidth = photoWidth,
+    photoHeight = photoHeight,
+    clientUpdatedAt = clientUpdatedAt,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MapMarkerModel.toEntity(): MarkerEntity = MarkerEntity(
+    id = id,
+    mapId = mapId,
+    author = author,
+    lat = lat,
+    lng = lng,
+    category = category,
+    payload = payload,
+    photoPath = photoPath,
+    photoWidth = photoWidth,
+    photoHeight = photoHeight,
+    clientUpdatedAt = clientUpdatedAt,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun MapMarkerModel.toDto(): MarkerDto = MarkerDto(
+    id = id,
+    mapId = mapId,
+    author = author,
+    lat = lat,
+    lng = lng,
+    category = category,
+    payload = payload.toJsonElementOrNull(),
+    photoPath = photoPath,
+    photoWidth = photoWidth,
+    photoHeight = photoHeight,
+    clientUpdatedAt = clientUpdatedAt.toIsoTimestamp(),
+    createdAt = createdAt.toIsoTimestamp(),
+    updatedAt = updatedAt.toIsoTimestamp(),
+)
+
+fun MarkerDto.toEntity(): MarkerEntity = MarkerEntity(
+    id = id,
+    mapId = mapId,
+    author = author,
+    lat = lat,
+    lng = lng,
+    category = category,
+    payload = payload?.toString(),
+    photoPath = photoPath,
+    photoWidth = photoWidth,
+    photoHeight = photoHeight,
+    clientUpdatedAt = clientUpdatedAt.toEpochMillis(),
+    createdAt = createdAt.toEpochMillis(),
+    updatedAt = updatedAt.toEpochMillis(),
+)
