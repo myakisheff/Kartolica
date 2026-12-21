@@ -23,10 +23,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.kartolika.app.R
 import com.kartolika.app.ui.components.SettingsDrawerContent
 import com.kartolika.app.ui.screens.about.AboutScreen
@@ -37,9 +39,12 @@ import kotlinx.coroutines.launch
 
 object Routes {
     const val MAPS = "maps"
-    const val MAP = "map"
+    const val MAP = "map/{mapId}"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+
+    /** Ссылка на конкретную карту: Routes.map("3f2a..."). */
+    fun map(mapId: String) = "map/$mapId"
 }
 
 @Composable
@@ -59,6 +64,7 @@ fun AppNavigation() {
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = currentRoute != Routes.MAP,
         drawerContent = {
             ModalDrawerSheet {
                 SettingsDrawerContent(
@@ -87,7 +93,6 @@ fun AppNavigation() {
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     navigationIcon = {
-                        // Гамбургер — только на главном экране
                         if (currentRoute == Routes.MAPS || currentRoute == null) {
                             IconButton(onClick = {
                                 scope.launch { drawerState.open() }
@@ -107,7 +112,6 @@ fun AppNavigation() {
                             }
                         }
                     }
-                    // actions убрали — шестерёнка переехала в drawer
                 )
             }
         ) { innerPadding ->
@@ -118,8 +122,23 @@ fun AppNavigation() {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                composable(Routes.MAPS) { MapsListScreen() }
-                composable(Routes.MAP) { MapScreen() }
+                composable(Routes.MAPS) {
+                    MapsListScreen(
+                        onMapClick = { mapId ->
+                            navController.navigate(Routes.map(mapId))
+                        }
+                    )
+                }
+
+                composable(
+                    route = Routes.MAP,
+                    arguments = listOf(navArgument("mapId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    MapScreen(
+                        mapId = backStackEntry.arguments?.getString("mapId").orEmpty()
+                    )
+                }
+
                 composable(Routes.SETTINGS) { SettingsScreen() }
                 composable(Routes.ABOUT) { AboutScreen() }
             }

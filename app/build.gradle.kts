@@ -3,6 +3,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val keysProperties = Properties().apply {
@@ -65,6 +67,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.room3.common)
     implementation(libs.androidx.room3.runtime)
@@ -87,4 +90,5 @@ dependencies {
 
     // Ktor — движок для сети (нужен supabase-kt 3.x)
     implementation("io.ktor:ktor-client-android:3.6.3")
+    ksp("androidx.room3:room3-compiler:3.0.3")
 }
