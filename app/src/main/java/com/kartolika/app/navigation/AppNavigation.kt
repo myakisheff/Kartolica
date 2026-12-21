@@ -29,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kartolika.app.R
 import com.kartolika.app.ui.components.SettingsDrawerContent
+import com.kartolika.app.ui.screens.about.AboutScreen
 import com.kartolika.app.ui.screens.map.MapScreen
 import com.kartolika.app.ui.screens.maps.MapsListScreen
 import com.kartolika.app.ui.screens.settings.SettingsScreen
@@ -120,7 +121,7 @@ fun AppNavigation() {
                 composable(Routes.MAPS) { MapsListScreen() }
                 composable(Routes.MAP) { MapScreen() }
                 composable(Routes.SETTINGS) { SettingsScreen() }
-                //composable(Routes.ABOUT) { AboutScreen() }
+                composable(Routes.ABOUT) { AboutScreen() }
             }
         }
     }
