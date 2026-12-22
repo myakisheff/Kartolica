@@ -16,6 +16,7 @@ interface MarkersRepository {
         lng: Double,
         category: String? = null,
         payload: String? = null,
+        photoUris: List<String> = emptyList(),
     ): MapMarkerModel
 
     /** Обновляет метку; updatedAt и clientUpdatedAt пересчитываются. */

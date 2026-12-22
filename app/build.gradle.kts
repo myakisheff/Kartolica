@@ -91,4 +91,6 @@ dependencies {
     // Ktor — движок для сети (нужен supabase-kt 3.x)
     implementation("io.ktor:ktor-client-android:3.6.3")
     ksp("androidx.room3:room3-compiler:3.0.3")
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
 }

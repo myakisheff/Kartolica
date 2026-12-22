@@ -36,7 +36,7 @@ class MapViewModel(
     private val _selectedMarker = MutableStateFlow<MapMarkerModel?>(null)
     val selectedMarker: StateFlow<MapMarkerModel?> = _selectedMarker.asStateFlow()
 
-    /** Точка, где пользователь зажал карту — для диалога создания метки. */
+    /** Точка, где пользователь зажал карту для диалога создания метки. */
     private val _pendingPoint = MutableStateFlow<Point?>(null)
     val pendingPoint: StateFlow<Point?> = _pendingPoint.asStateFlow()
 
@@ -70,8 +70,8 @@ class MapViewModel(
         _pendingPoint.value = null
     }
 
-    /** Сохраняем метку с введёнными пользователем данными (offline-first: сразу в Room). */
-    fun saveNewMarker(category: String?, payload: String?) {
+    /** Сохраняем метку с введёнными пользователем данными и фото (offline-first: сразу в Room). */
+    fun saveNewMarker(category: String?, payload: String?, photoUris: List<String>) {
         val point = _pendingPoint.value ?: return
         viewModelScope.launch {
             try {
@@ -81,9 +81,10 @@ class MapViewModel(
                     lng = point.longitude,
                     category = category?.takeIf { it.isNotBlank() },
                     payload = payload?.takeIf { it.isNotBlank() },
+                    photoUris = photoUris,
                 )
             } catch (e: Exception) {
-                // Метка не сохранена — пишем в лог, но не роняем приложение
+                // Метка не сохранена
                 android.util.Log.e("MapViewModel", "addMarker failed", e)
             }
             _pendingPoint.value = null

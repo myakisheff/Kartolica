@@ -2,7 +2,6 @@ package com.kartolika.app.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
@@ -22,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -135,7 +133,7 @@ fun AppNavigation() {
                     arguments = listOf(navArgument("mapId") { type = NavType.StringType }),
                 ) { backStackEntry ->
                     MapScreen(
-                        mapId = backStackEntry.arguments?.getString("mapId").orEmpty()
+                        mapId = backStackEntry.arguments?.getString("mapId").orEmpty(),
                     )
                 }
 

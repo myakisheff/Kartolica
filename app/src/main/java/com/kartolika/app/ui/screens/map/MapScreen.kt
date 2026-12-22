@@ -1,24 +1,40 @@
 package com.kartolika.app.ui.screens.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.PointF
+import android.net.Uri
+import android.util.Log
 import android.view.ViewGroup
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,33 +42,45 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.yandex.mapkit.geometry.Point
 import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.mapview.MapView
 import com.yandex.mapkit.map.Map
 import com.yandex.runtime.image.ImageProvider
 import com.kartolika.app.R
+import com.kartolika.app.data.local.ImageStorage
+import com.kartolika.app.domain.model.MarkerPhoto
 import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.MapObjectTapListener
 import com.yandex.mapkit.map.PlacemarkMapObject
+import java.io.File
 import java.lang.ref.WeakReference
+import kotlin.math.log2
 
 /**
  * Экран карты. mapId приходит из навигации: MapScreen(mapId = ..., onBack = ...).
  * Тап по карте создаёт метку, тап по плейсмарку открывает диалог.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     mapId: String,
@@ -66,16 +94,45 @@ fun MapScreen(
     val selectedMarker by viewModel.selectedMarker.collectAsStateWithLifecycle()
     val pendingPoint by viewModel.pendingPoint.collectAsStateWithLifecycle()
 
-    val markerIcon = remember { ImageProvider.fromResource(context, R.drawable.ic_marker) }
+    val markerIcon = remember {
+        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_marker)
+        if (drawable == null) {
+            ImageProvider.fromResource(context, R.drawable.ic_marker)
+        } else {
+            val density = context.resources.displayMetrics.density
+            // intrinsicWidth у вектора в dp — масштабируем в пиксели
+            val w = ((drawable.intrinsicWidth.takeIf { it > 0 } ?: 24) * density)
+                .toInt().coerceAtLeast(24)
+            val h = ((drawable.intrinsicHeight.takeIf { it > 0 } ?: 24) * density)
+                .toInt().coerceAtLeast(24)
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, w, h)
+            drawable.draw(canvas)
+            ImageProvider.fromBitmap(bitmap)
+        }
+    }
     val iconStyle = remember { IconStyle().apply { anchor = PointF(0.5f, 1.0f) } }
 
     // Поля диалога создания метки
     var newCategory by remember { mutableStateOf("") }
     var newPayload by remember { mutableStateOf("") }
+    var pickedPhotoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var viewingPhotoIndex by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(pendingPoint) {
         if (pendingPoint == null) {
             newCategory = ""
             newPayload = ""
+            pickedPhotoUris = emptyList()
+        }
+    }
+
+    // Системный Photo Picker: до 5 фото на метку
+    val pickPhotos = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(ImageStorage.MAX_PHOTOS_PER_MARKER)
+    ) { uris ->
+        if (uris != null) {
+            pickedPhotoUris = (pickedPhotoUris + uris).take(ImageStorage.MAX_PHOTOS_PER_MARKER)
         }
     }
 
@@ -104,6 +161,9 @@ fun MapScreen(
         }
     }
 
+    // Карта приаттачена к окну и готова к рендеру плейсмарков
+    var mapReady by remember { mutableStateOf(false) }
+
     // Сообщаем MapView о жизненном цикле: onStart/onStop обязателен
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -115,6 +175,7 @@ fun MapScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         mapView.mapWindow.map.addInputListener(WeakReference(inputListener))
+        mapView.post { mapReady = true }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.mapWindow.map.removeInputListener(WeakReference(inputListener))
@@ -127,8 +188,31 @@ fun MapScreen(
 
     val tapListeners = remember { mutableMapOf<String, MapObjectTapListener>() }
 
+    // Камера уже выставлена под метки в этой сессии экрана
+    var cameraCentered by remember { mutableStateOf(false) }
+
     LaunchedEffect(markers) {
+        if (!mapReady) return@LaunchedEffect
+        Log.d("MapScreen", "метки из Room: ${markers.size} (mapId=$mapId)")
         val collection = mapView.mapWindow.map.mapObjects
+
+        // При открытии карты центрирование камеры на метках
+        if (!cameraCentered && markers.isNotEmpty()) {
+            cameraCentered = true
+            val lats = markers.map { it.lat }
+            val lngs = markers.map { it.lng }
+            val centerLat = (lats.min() + lats.max()) / 2.0
+            val centerLng = (lngs.min() + lngs.max()) / 2.0
+            // Подгоняем зум, чтобы все метки попали в кадр (с запасом по краям)
+            val span = maxOf(
+                (lats.max() - lats.min()).coerceAtLeast(0.002),
+                (lngs.max() - lngs.min()).coerceAtLeast(0.002),
+            ) * 1.4
+            val zoom = log2(360.0 / span).toFloat().coerceIn(4f, 18f)
+            mapView.mapWindow.map.move(
+                CameraPosition(Point(centerLat, centerLng), zoom, 0f, 0f)
+            )
+        }
 
         // Удаляем плейсмарки меток, которых больше нет
         val activeIds = markers.map { it.id }.toSet()
@@ -154,6 +238,10 @@ fun MapScreen(
                 pm.addTapListener(WeakReference(listener))
                 placemarks[marker.id] = pm
                 tapListeners[marker.id] = listener
+                Log.d(
+                    "MapScreen",
+                    "плейсмарк добавлен: ${marker.id} (${marker.lat}, ${marker.lng})",
+                )
             } else {
                 existing.geometry = Point(marker.lat, marker.lng)
             }
@@ -183,9 +271,8 @@ fun MapScreen(
                     OutlinedTextField(
                         value = newCategory,
                         onValueChange = { newCategory = it },
-                        label = { Text("Категория (необязательно)") },
+                        label = { Text("Название метки") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxSize(),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
@@ -194,14 +281,54 @@ fun MapScreen(
                         label = { Text("Заметка (необязательно)") },
                         minLines = 2,
                         maxLines = 4,
-                        modifier = Modifier.fillMaxSize(),
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            pickPhotos.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        enabled = pickedPhotoUris.size < ImageStorage.MAX_PHOTOS_PER_MARKER,
+                    ) {
+                        Text("Добавить фото (${pickedPhotoUris.size}/5)")
+                    }
+
+                    if (pickedPhotoUris.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LazyRow(
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                        ) {
+                            itemsIndexed(pickedPhotoUris) { index, uri ->
+                                Box {
+                                    AsyncImage(
+                                        model = uri,
+                                        contentDescription = "Фото ${index + 1}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                    )
+                                    // Убрать выбранное фото из метки
+                                    Text(
+                                        "✕",
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(20.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { pickedPhotoUris = pickedPhotoUris.filterIndexed { i, _ -> i != index } },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.saveNewMarker(newCategory, newPayload)
+                        viewModel.saveNewMarker(newCategory, newPayload, pickedPhotoUris.map { it.toString() })
                     }
                 ) { Text("Создать") }
             },
@@ -220,12 +347,49 @@ fun MapScreen(
                 Column {
                     Text("Широта: %.5f".format(marker.lat))
                     Text("Долгота: %.5f".format(marker.lng))
-                    marker.payload?.let {
-                        Text(
-                            it,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    marker.payload?.takeIf { it.isNotBlank() }?.let { note ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(12.dp)
+                                .heightIn(max = 180.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            Text(
+                                "Заметка",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                note,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    if (marker.photos.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            marker.photos.forEachIndexed { index, photo ->
+                                photo.thumbPath?.let { thumb ->
+                                    AsyncImage(
+                                        model = File(thumb),
+                                        contentDescription = "Фото метки",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { viewingPhotoIndex = index },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else {
+                        Text("Photo list is empty")
                     }
                 }
             },
@@ -238,15 +402,75 @@ fun MapScreen(
         )
     }
 
+    // Полноэкранный просмотр фото (по тапу на миниатюру в диалоге метки)
+    viewingPhotoIndex?.let { startIndex ->
+        selectedMarker?.let { marker ->
+            PhotoViewerDialog(
+                photos = marker.photos,
+                initialIndex = startIndex,
+                onDismiss = { viewingPhotoIndex = null },
+            )
+        }
+    }
+
     // Первый запуск: подтянуть свежие метки с сервера (если сеть доступна)
     LaunchedEffect(Unit) {
         viewModel.syncNow()
     }
+}
 
-    /*
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { mapView }
-    )
-     */
+/**
+ * Полноэкранный просмотрщик фото: свайп между фото, счётчик и кнопка закрытия.
+ * Фото — полноразмерные локальные копии (photo.path), не миниатюры.
+ */
+@Composable
+private fun PhotoViewerDialog(
+    photos: List<MarkerPhoto>,
+    initialIndex: Int,
+    onDismiss: () -> Unit,
+) {
+    val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                AsyncImage(
+                    model = File(photos[page].path),
+                    contentDescription = "Фото ${page + 1} из ${photos.size}",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            // Счётчик фото
+            Text(
+                "${pagerState.currentPage + 1} / ${photos.size}",
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp),
+            )
+
+            // Закрытие просмотра
+            Text(
+                "✕",
+                color = Color.White,
+                fontSize = 22.sp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+                    .clickable { onDismiss() },
+            )
+        }
+    }
 }
