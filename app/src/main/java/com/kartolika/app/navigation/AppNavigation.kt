@@ -44,6 +44,7 @@ import com.kartolika.app.ui.screens.maps.MapsListScreen
 import com.kartolika.app.ui.screens.profile.ProfileScreen
 import com.kartolika.app.ui.screens.settings.SettingsScreen
 import com.kartolika.app.ui.screens.splash.KartolikaSplash
+import com.kartolika.app.util.StartupTimer
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -67,8 +68,11 @@ fun AppNavigation() {
 
     // Восстанавливаем сессию Supabase Auth из хранилища (если пользователь входил ранее).
     LaunchedEffect(Unit) {
+        StartupTimer.mark("первая компоновка UI")
         ServiceLocator.authRepository.restoreSession()
+        StartupTimer.mark("сессия Supabase восстановлена")
         ServiceLocator.rebindOwnerToCurrentUser()
+        StartupTimer.mark("rebind владельцев выполнен")
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()

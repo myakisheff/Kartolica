@@ -4,13 +4,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
+import android.view.Choreographer
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +84,13 @@ import java.lang.ref.WeakReference
 import kotlin.math.log2
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.graphics.createBitmap
+import com.kartolika.app.data.local.PerfSettings
+import com.yandex.mapkit.map.CameraListener
+import com.yandex.mapkit.map.CameraUpdateReason
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Экран карты. mapId приходит из навигации: MapScreen(mapId = ..., onBack = ...).
@@ -117,6 +128,14 @@ fun MapScreen(
         }
     }
     val iconStyle = remember { IconStyle().apply { anchor = PointF(0.5f, 1.0f) } }
+
+    val clusterIconStyle = remember { IconStyle().apply { anchor = PointF(0.5f, 0.5f) } }
+    val density = context.resources.displayMetrics.density
+
+    val clusteringEnabled by PerfSettings.clusteringEnabled.collectAsStateWithLifecycle()
+    val perfPanelEnabled by PerfSettings.perfPanelEnabled.collectAsStateWithLifecycle()
+    // Пул иконок кластеров: ImageProvider кэшируется по значению счётчика
+    val clusterIcons = remember { mutableMapOf<Int, ImageProvider>() }
 
     // Поля диалога создания метки
     var newCategory by remember { mutableStateOf("") }
@@ -195,12 +214,13 @@ fun MapScreen(
     // Камера уже выставлена под метки в этой сессии экрана
     var cameraCentered by remember { mutableStateOf(false) }
 
-    LaunchedEffect(markers) {
+    LaunchedEffect(mapReady, markers, clusteringEnabled) {
         if (!mapReady) return@LaunchedEffect
-        Log.d("MapScreen", "метки из Room: ${markers.size} (mapId=$mapId)")
+        Log.d("MapScreen", "метки из Room: ${markers.size} (mapId=$mapId, mapReady=true)")
         val collection = mapView.mapWindow.map.mapObjects
 
-        // При открытии карты центрирование камеры на метках
+        // При открытии карты центрируем камеру на метках. Без этого после возврата
+        // камера стоит на дефолтной точке Москвы, и метки вне кадра «пропадают».
         if (!cameraCentered && markers.isNotEmpty()) {
             cameraCentered = true
             val lats = markers.map { it.lat }
@@ -218,38 +238,133 @@ fun MapScreen(
             )
         }
 
-        // Удаляем плейсмарки меток, которых больше нет
-        val activeIds = markers.map { it.id }.toSet()
-        placemarks.entries
-            .filter { it.key !in activeIds }
-            .toList()
-            .forEach { [id, pm] ->
-                collection.remove(pm)
-                placemarks.remove(id)
+        fun syncPlacemarks(zoom: Float) {
+            // Сеточная кластеризация: при выключенном переключателе каждая метка —
+            // отдельный плейсмарк (как «до»)
+            val clusters = if (clusteringEnabled) {
+                ClusterEngine.cluster(markers, zoom.toDouble())
+            } else {
+                markers.map { Cluster("m:${it.id}", it.lat, it.lng, 1, false, listOf(it.id)) }
+            }
+            val desired = HashMap<String, Cluster>(clusters.size * 2)
+            clusters.forEach { desired[it.id] = it }
+
+            // Удаляем объекты, которых больше нет (метка удалена, кластер распался)
+            placemarks.keys.toList().forEach { id ->
+                if (id in desired) return@forEach
+                collection.remove(placemarks.remove(id) ?: return@forEach)
                 tapListeners.remove(id)
             }
 
-        // Добавляем новые и обновляем позицию существующих
-        markers.forEach { marker ->
-            val existing = placemarks[marker.id]
-            if (existing == null) {
-                val listener = MapObjectTapListener { _, _ ->
-                    viewModel.onMarkerTap(marker.id)
-                    true
+            // Добавляем новые и обновляем существующие
+            for ((id, cl) in desired) {
+                val existing = placemarks[id]
+                if (existing == null) {
+                    val listener: MapObjectTapListener
+                    if (cl.isCluster) {
+                        // Тап по кластеру — зум внутрь до центра масс группы
+                        listener = MapObjectTapListener { _, _ ->
+                            val cp = mapView.mapWindow.map.cameraPosition
+                            mapView.mapWindow.map.move(
+                                CameraPosition(
+                                    Point(cl.lat, cl.lng),
+                                    (cp.zoom + 2f).coerceIn(4f, 18f),
+                                    cp.azimuth,
+                                    cp.tilt,
+                                )
+                            )
+                            true
+                        }
+                    } else {
+                        listener = MapObjectTapListener { _, _ ->
+                            viewModel.onMarkerTap(cl.memberIds[0])
+                            true
+                        }
+                    }
+                    val pm = collection.addPlacemark(Point(cl.lat, cl.lng))
+                    if (cl.isCluster) {
+                        val icon = clusterIcons.getOrPut(cl.size) {
+                            ImageProvider.fromBitmap(ClusterIconFactory.bitmap(cl.size, density))
+                        }
+                        pm.setIcon(icon, clusterIconStyle)
+                    } else {
+                        pm.setIcon(markerIcon, iconStyle)
+                    }
+                    pm.addTapListener(WeakReference(listener))
+                    placemarks[id] = pm
+                    tapListeners[id] = listener
+                } else {
+                    existing.geometry = Point(cl.lat, cl.lng)
+                    if (cl.isCluster) {
+                        // Счётчик кластера мог измениться — обновляем иконку
+                        val icon = clusterIcons.getOrPut(cl.size) {
+                            ImageProvider.fromBitmap(ClusterIconFactory.bitmap(cl.size, density))
+                        }
+                        existing.setIcon(icon, clusterIconStyle)
+                    }
                 }
-                val pm = collection.addPlacemark(Point(marker.lat, marker.lng))
-                pm.setIcon(markerIcon, iconStyle)
-                pm.addTapListener(WeakReference(listener))
-                placemarks[marker.id] = pm
-                tapListeners[marker.id] = listener
-                Log.d(
-                    "MapScreen",
-                    "плейсмарк добавлен: ${marker.id} (${marker.lat}, ${marker.lng})",
-                )
-            } else {
-                existing.geometry = Point(marker.lat, marker.lng)
+            }
+            Log.d(
+                "MapScreen",
+                "плейсмарки: меток=${markers.size}, объектов=${placemarks.size} " +
+                        "(зум=$zoom, кластеризация=$clusteringEnabled)",
+            )
+        }
+
+        // Поллинг зума: на смене целого значения пересчитываем кластеры
+        var lastBucket = Int.MIN_VALUE
+        while (isActive) {
+            val zoom = mapView.mapWindow.map.cameraPosition.zoom
+            val bucket = Math.round(zoom)
+            if (bucket != lastBucket) {
+                lastBucket = bucket
+                syncPlacemarks(zoom)
+            }
+            delay(150)
+        }
+    }
+
+    fun runRenderBenchmark(n: Int): String {
+        val map = mapView.mapWindow.map
+        val collection = map.mapObjects
+        val zoom = map.cameraPosition.zoom
+        val center = map.cameraPosition.target
+        val rnd = kotlin.random.Random(42)
+        val points = List(n) {
+            Point(
+                center.latitude + (rnd.nextDouble() - 0.5) * 0.02,
+                center.longitude + (rnd.nextDouble() - 0.5) * 0.04,
+            )
+        }
+
+        // A) Без кластеризации: N отдельных плейсмарков
+        val t0 = SystemClock.elapsedRealtime()
+        val pms = points.map { p ->
+            collection.addPlacemark(p).also { it.setIcon(markerIcon, iconStyle) }
+        }
+        val directMs = SystemClock.elapsedRealtime() - t0
+        pms.forEach { collection.remove(it) }
+
+        // B) С кластеризацией: расчёт сетки + рендер кластеров
+        val t1 = SystemClock.elapsedRealtime()
+        val clusters = ClusterEngine.clusterPoints(points, zoom.toDouble())
+        val clusterCalcMs = SystemClock.elapsedRealtime() - t1
+        val t2 = SystemClock.elapsedRealtime()
+        val clusterPms = clusters.map { c ->
+            collection.addPlacemark(Point(c.lat, c.lng)).also { pm ->
+                val icon = clusterIcons.getOrPut(c.size) {
+                    ImageProvider.fromBitmap(ClusterIconFactory.bitmap(c.size, density))
+                }
+                pm.setIcon(icon, clusterIconStyle)
             }
         }
+        val clusterRenderMs = SystemClock.elapsedRealtime() - t2
+        clusterPms.forEach { collection.remove(it) }
+
+        val result = "N=$n (зум=%.1f): прямые=%d мс | кластеров=%d, расчёт=%d мс, рендер=%d мс"
+            .format(zoom, directMs, clusters.size, clusterCalcMs, clusterRenderMs)
+        Log.i("KartolikaPerf", result)
+        return result
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -257,6 +372,53 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { mapView },
         )
+
+        if (perfPanelEnabled) {
+            val scope = rememberCoroutineScope()
+            var fps by remember { mutableStateOf(0) }
+            var benchResult by remember { mutableStateOf("Кнопка N — замер рендера N тестовых меток") }
+
+            DisposableEffect(Unit) {
+                val choreographer = Choreographer.getInstance()
+                var frames = 0
+                var last = SystemClock.elapsedRealtime()
+                val cb = object : Choreographer.FrameCallback {
+                    override fun doFrame(frameTimeNanos: Long) {
+                        frames++
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - last >= 1000) {
+                            fps = frames
+                            frames = 0
+                            last = now
+                        }
+                        choreographer.postFrameCallback(this)
+                    }
+                }
+                choreographer.postFrameCallback(cb)
+                onDispose { choreographer.removeFrameCallback(cb) }
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
+                    .padding(12.dp),
+            ) {
+                Text("FPS: $fps", style = MaterialTheme.typography.labelMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(100, 1000, 5000).forEach { n ->
+                        OutlinedButton(onClick = { scope.launch { benchResult = runRenderBenchmark(n) } }) {
+                            Text("$n")
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(benchResult, style = MaterialTheme.typography.labelSmall)
+            }
+        }
     }
 
     // Диалог создания метки (после долгого зажатия)

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kartolika.app.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -55,7 +57,8 @@ fun KartolikaSplash(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                 animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
             )
         }
-        delay(900.milliseconds) // минимальное время показа
+        delay(700.milliseconds) // минимальное время показа
+        snapshotFlow { StartupGate.contentReady }.first { it }
         onDismiss()
     }
 
