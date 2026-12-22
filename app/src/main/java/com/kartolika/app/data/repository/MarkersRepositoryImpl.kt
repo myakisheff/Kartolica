@@ -1,5 +1,6 @@
 package com.kartolika.app.data.repository
 
+import com.kartolika.app.data.local.ImageStorage
 import com.kartolika.app.data.local.dao.MarkerDao
 import com.kartolika.app.data.local.dao.SyncDao
 import com.kartolika.app.data.local.entity.SyncQueueEntity
@@ -11,14 +12,19 @@ import com.kartolika.app.data.remote.toDto
 import com.kartolika.app.data.remote.toEntity
 import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.domain.model.MapMarkerModel
+import com.kartolika.app.domain.model.MarkerPhoto
 import com.kartolika.app.domain.repository.MarkersRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlin.collections.emptyList
 
 class MarkersRepositoryImpl(
     private val markerDao: MarkerDao,
     private val syncDao: SyncDao,
+    private val imageStorage: ImageStorage,
 ) : MarkersRepository {
 
     override fun observeMarkers(mapId: String): Flow<List<MapMarkerModel>> =
@@ -33,16 +39,30 @@ class MarkersRepositoryImpl(
         lng: Double,
         category: String?,
         payload: String?,
+        photoUris: List<String>,
     ): MapMarkerModel {
         val now = System.currentTimeMillis()
+        val id = UUID.randomUUID().toString()
+        // Копируем выбранные фото в filesDir и строим миниатюры ДО вставки в Room,
+        // чтобы метка в базе сразу содержала готовые пути.
+        val photos = if (photoUris.isEmpty()) {
+            android.util.Log.d("MarkersRepo", "addMarker: photoUris пуст - фото не выбираны")
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                imageStorage.persistPickedPhotos(id, photoUris)
+            }
+        }
+        android.util.Log.d("MarkersRepo", "addMarker: сохранено фото = ${photos.size}, photoPath = ${photos.isNotEmpty()}")
         val marker = MapMarkerModel(
-            id = UUID.randomUUID().toString(),
+            id = id,
             mapId = mapId,
             author = ServiceLocator.currentUserId(),
             lat = lat,
             lng = lng,
             category = category,
             payload = payload,
+            photos = photos,
             photoPath = null,
             photoWidth = null,
             photoHeight = null,
@@ -64,6 +84,7 @@ class MarkersRepositoryImpl(
 
     override suspend fun deleteMarker(markerId: String) {
         markerDao.deleteById(markerId)
+        imageStorage.deleteMarkerPhotos(markerId)
         syncDao.enqueue(
             SyncQueueEntity(
                 tableName = SyncTables.MARKERS,

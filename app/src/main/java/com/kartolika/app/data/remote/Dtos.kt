@@ -4,12 +4,13 @@ import com.kartolika.app.data.local.entity.MapEntity
 import com.kartolika.app.data.local.entity.MarkerEntity
 import com.kartolika.app.domain.model.MapMarkerModel
 import com.kartolika.app.domain.model.MapModel
+import com.kartolika.app.domain.model.MarkerPhoto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import java.time.Instant
 import java.time.OffsetDateTime
-
+import kotlinx.serialization.encodeToString
 
 // Контракт синхронизации
 
@@ -74,6 +75,33 @@ data class MarkerDto(
     @SerialName("updated_at") val updatedAt: String,
 )
 
+/** JSON-представление одного фото метки (хранится массивом в колонке photo_path). */
+@kotlinx.serialization.Serializable
+data class PhotoRef(
+    @SerialName("path") val path: String,
+    @SerialName("thumb_path") val thumbPath: String? = null,
+    @SerialName("width") val width: Int? = null,
+    @SerialName("height") val height: Int? = null,
+)
+
+fun String?.toPhotoRefs(): List<PhotoRef> =
+    if (this == null) emptyList()
+    else runCatching { supabaseJson.decodeFromString<List<PhotoRef>>(this) }.getOrDefault(emptyList())
+
+private fun List<MarkerPhoto>.toPhotoPathJson(): String? {
+    if (isEmpty()) return null
+    return supabaseJson.encodeToString(
+        map { photo ->
+            PhotoRef(
+                path = photo.path,
+                thumbPath = photo.thumbPath,
+                width = photo.width.takeIf { it > 0 },
+                height = photo.height.takeIf { it > 0 },
+            )
+        },
+    )
+}
+
 // Мапперы: Entity <-> Domain <-> DTO
 
 fun MapEntity.toDomain(): MapModel = MapModel(
@@ -136,6 +164,14 @@ fun MarkerEntity.toDomain(): MapMarkerModel = MapMarkerModel(
     lng = lng,
     category = category,
     payload = payload,
+    photos = photoPath.toPhotoRefs().map { ref ->
+        MarkerPhoto(
+            path = ref.path,
+            thumbPath = ref.thumbPath,
+            width = ref.width ?: 0,
+            height = ref.height ?: 0,
+        )
+    },
     photoPath = photoPath,
     photoWidth = photoWidth,
     photoHeight = photoHeight,
@@ -152,9 +188,9 @@ fun MapMarkerModel.toEntity(): MarkerEntity = MarkerEntity(
     lng = lng,
     category = category,
     payload = payload,
-    photoPath = photoPath,
-    photoWidth = photoWidth,
-    photoHeight = photoHeight,
+    photoPath = photos.toPhotoPathJson(),
+    photoWidth = null,
+    photoHeight = null,
     clientUpdatedAt = clientUpdatedAt,
     createdAt = createdAt,
     updatedAt = updatedAt,
@@ -168,9 +204,9 @@ fun MapMarkerModel.toDto(): MarkerDto = MarkerDto(
     lng = lng,
     category = category,
     payload = payload.toJsonElementOrNull(),
-    photoPath = photoPath,
-    photoWidth = photoWidth,
-    photoHeight = photoHeight,
+    photoPath = photos.toPhotoPathJson(),
+    photoWidth = null,
+    photoHeight = null,
     clientUpdatedAt = clientUpdatedAt.toIsoTimestamp(),
     createdAt = createdAt.toIsoTimestamp(),
     updatedAt = updatedAt.toIsoTimestamp(),

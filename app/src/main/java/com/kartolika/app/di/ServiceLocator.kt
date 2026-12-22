@@ -2,6 +2,7 @@ package com.kartolika.app.di
 
 import android.content.Context
 import com.kartolika.app.BuildConfig
+import com.kartolika.app.data.local.ImageStorage
 import com.kartolika.app.data.local.KartolikaDatabase
 import com.kartolika.app.data.remote.SupabaseClientProvider
 import com.kartolika.app.data.repository.MapsRepositoryImpl
@@ -24,8 +25,10 @@ object ServiceLocator {
     }
 
     val markersRepository: MarkersRepository by lazy {
-        MarkersRepositoryImpl(database.markerDao(), database.syncDao())
+        MarkersRepositoryImpl(database.markerDao(), database.syncDao(), imageStorage)
     }
+
+    val imageStorage: ImageStorage by lazy { ImageStorage(appContext) }
 
     val syncRepository: SyncRepository by lazy {
         SyncRepositoryImpl(database.syncDao(), database.mapDao(), database.markerDao())

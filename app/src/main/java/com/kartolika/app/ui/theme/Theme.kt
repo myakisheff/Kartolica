@@ -8,8 +8,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
+/*
 private val LightColorScheme = lightColorScheme(
     primary = BrandTeal,
     onPrimary = TextOnBrand,
@@ -53,6 +55,69 @@ private val DarkColorScheme = darkColorScheme(
     error = SyncError,
     onError = onErrorDark
 )
+ */
+
+private val LightColors = lightColorScheme(
+    primary = Chir,
+    onPrimary = Color.White,
+    primaryContainer = ChirContainer,
+    onPrimaryContainer = OnChirContainer,
+
+    secondary = Coral,
+    onSecondary = Color.White,
+    secondaryContainer = CoralContainer,
+    onSecondaryContainer = OnCoralContainer,
+
+    tertiary = DarkChir,
+    onTertiary = Color.White,
+    tertiaryContainer = DarkChirContainer,
+    onTertiaryContainer = OnDarkChirContainer,
+
+    background = Cream,
+    onBackground = Graphite,
+    surface = Cream,
+    onSurface = Graphite,
+
+    surfaceVariant = WarmGray,
+    onSurfaceVariant = OnSurfaceVariantLight,
+    outline = WarmGrayDark,
+
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight,
+)
+
+private val DarkColors = darkColorScheme(
+    primary = ChirLight,
+    onPrimary = OnChirDark,
+    primaryContainer = DarkChirOnDarkContainer,
+    onPrimaryContainer = OnDarkChirOnDarkContainer,
+
+    secondary = CoralOnDark,
+    onSecondary = OnCoralDark,
+    secondaryContainer = Color(0xFF8A3413),
+    onSecondaryContainer = CoralContainer,
+
+    tertiary = Chir,
+    onTertiary = Color.White,
+    tertiaryContainer = DarkChir,
+    onTertiaryContainer = DarkChirContainer,
+
+    background = Graphite,
+    onBackground = TextOnDark,
+    surface = Graphite,
+    onSurface = TextOnDark,
+
+    surfaceVariant = GraphiteSurfaceVariant,
+    onSurfaceVariant = OnSurfaceVariantDark,
+    outline = OutlineDark,
+
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark,
+)
 
 @Composable
 fun KartolicaTheme(
@@ -71,7 +136,8 @@ fun KartolicaTheme(
         else -> LightColorScheme
     } */
 
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    //val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val colorScheme = if (darkTheme) DarkColors else LightColors
 
     MaterialTheme(
         colorScheme = colorScheme,

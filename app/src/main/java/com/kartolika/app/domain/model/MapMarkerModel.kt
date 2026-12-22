@@ -12,6 +12,15 @@ data class MapMarkerModel(
     val lng: Double,
     val category: String? = null,
     val payload: String? = null,
+    /**
+     * До 5 фото. Пока локально: полный файл + миниатюра в filesDir;
+     * после подключения Supabase Storage path заменится на storage-ссылку.
+     */
+    val photos: List<MarkerPhoto> = emptyList(),
+    /**
+     * Устаревшие одиночные поля схемы; сейчас в photo_path храним JSON-массив
+     * MarkerPhoto (см. PhotoRef в data/remote/Dtos.kt). Оставлены для совместимости БД.
+     */
     val photoPath: String? = null,
     val photoWidth: Int? = null,
     val photoHeight: Int? = null,
