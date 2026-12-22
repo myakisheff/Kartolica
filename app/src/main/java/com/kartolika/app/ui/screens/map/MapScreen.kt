@@ -68,14 +68,18 @@ import com.yandex.mapkit.map.Map
 import com.yandex.runtime.image.ImageProvider
 import com.kartolika.app.R
 import com.kartolika.app.data.local.ImageStorage
+import com.kartolika.app.data.local.MapThumbnailStorage
 import com.kartolika.app.domain.model.MarkerPhoto
 import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.MapObjectTapListener
 import com.yandex.mapkit.map.PlacemarkMapObject
+import kotlinx.coroutines.delay
 import java.io.File
 import java.lang.ref.WeakReference
 import kotlin.math.log2
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.graphics.createBitmap
 
 /**
  * Экран карты. mapId приходит из навигации: MapScreen(mapId = ..., onBack = ...).
@@ -105,7 +109,7 @@ fun MapScreen(
                 .toInt().coerceAtLeast(24)
             val h = ((drawable.intrinsicHeight.takeIf { it > 0 } ?: 24) * density)
                 .toInt().coerceAtLeast(24)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bitmap = createBitmap(w, h)
             val canvas = Canvas(bitmap)
             drawable.setBounds(0, 0, w, h)
             drawable.draw(canvas)
@@ -416,6 +420,25 @@ fun MapScreen(
     // Первый запуск: подтянуть свежие метки с сервера (если сеть доступна)
     LaunchedEffect(Unit) {
         viewModel.syncNow()
+    }
+
+    // Миниатюра карты: после рендера (и при изменении меток) снимаем реальную
+    // отрисовку MapKit через PixelCopy и сохраняем квадратный JPEG локально.
+    // Задержка даёт тайлам загрузиться; при каждом изменении markers эффект
+    // перезапускается и отменяет предыдущую попытку — естественный дебаунс.
+    LaunchedEffect(mapReady, markers) {
+        if (!mapReady || markers.isEmpty()) return@LaunchedEffect
+        delay(800.milliseconds)
+        val bitmap = MapThumbnailStorage.captureBitmap(mapView)
+        if (bitmap != null) {
+            val saved = MapThumbnailStorage.saveSquare(context, mapId, bitmap)
+            Log.d(
+                "MapScreen",
+                "миниатюра карты: ${if (saved != null) "сохранена" else "ошибка сохранения"}",
+            )
+        } else {
+            Log.d("MapScreen", "миниатюра карты: PixelCopy не сработал")
+        }
     }
 }
 

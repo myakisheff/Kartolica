@@ -14,6 +14,7 @@ navigationCompose = "2.10.2"
 room3Common = "3.0.3"
 room3Runtime = "3.0.3"
 material3 = "1.5.0"
+runtimeSaveable = "1.13.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -37,6 +38,7 @@ androidx-room3-common = { group = "androidx.room3", name = "room3-common", versi
 postgrest-kt = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
 androidx-room3-runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "room3Runtime" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Kartolica</string>
+    <string name="app_name">Картолика</string>
     <string name="settings_button">Настройки</string>
     <string name="back_stack_button">Назад</string>
 </resources>
