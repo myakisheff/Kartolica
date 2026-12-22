@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -28,10 +29,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.kartolika.app.R
+import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.ui.components.SettingsDrawerContent
 import com.kartolika.app.ui.screens.about.AboutScreen
 import com.kartolika.app.ui.screens.map.MapScreen
 import com.kartolika.app.ui.screens.maps.MapsListScreen
+import com.kartolika.app.ui.screens.profile.ProfileScreen
 import com.kartolika.app.ui.screens.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -40,6 +43,7 @@ object Routes {
     const val MAP = "map/{mapId}"
     const val SETTINGS = "settings"
     const val ABOUT = "about"
+    const val PROFILE = "profile"
 
     /** Ссылка на конкретную карту: Routes.map("3f2a..."). */
     fun map(mapId: String) = "map/$mapId"
@@ -50,6 +54,12 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
+    // Восстанавливаем сессию Supabase Auth из хранилища (если пользователь входил ранее).
+    LaunchedEffect(Unit) {
+        ServiceLocator.authRepository.restoreSession()
+        ServiceLocator.rebindOwnerToCurrentUser()
+    }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -68,7 +78,7 @@ fun AppNavigation() {
                 SettingsDrawerContent(
                     onSettingsClick = { navigateFromDrawer(Routes.SETTINGS) },
                     onAboutClick = { navigateFromDrawer(Routes.ABOUT) },
-                    onProfileClick = { /* заглушка, пока профиля нет */ }
+                    onProfileClick = { navigateFromDrawer(Routes.PROFILE) }
                 )
             }
         }
@@ -138,6 +148,7 @@ fun AppNavigation() {
                 }
 
                 composable(Routes.SETTINGS) { SettingsScreen() }
+                composable(Routes.PROFILE) { ProfileScreen() }
                 composable(Routes.ABOUT) { AboutScreen() }
             }
         }

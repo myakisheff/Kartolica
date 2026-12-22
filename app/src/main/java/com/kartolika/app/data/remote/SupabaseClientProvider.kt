@@ -1,8 +1,10 @@
 package com.kartolika.app.data.remote
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import kotlin.time.Duration.Companion.seconds
 
 
 object SupabaseClientProvider {
@@ -11,14 +13,16 @@ object SupabaseClientProvider {
 
     val client: SupabaseClient
         get() = _client
-            ?: error("Supabase не инициализирован: сначала вызови ServiceLocator.init()")
+            ?: error("Supabase не инициализирован. Вызовать ServiceLocator.init()")
 
     /** Вызывается один раз из ServiceLocator.init(). */
     fun init(url: String, anonKey: String) {
         if (_client != null) return
         _client = createSupabaseClient(url, anonKey) {
             install(Postgrest)
-            // Позже добавить: install(Auth) и install(Storage) - фото меток и авторизация.
+            install(Auth)
+            requestTimeout = 60.seconds
+            // Позже добавить install(Storage) - фото меток и авторизация.
         }
     }
 }

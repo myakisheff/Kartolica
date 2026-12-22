@@ -29,6 +29,10 @@ class MapsRepositoryImpl(
     override fun observeMap(mapId: String): Flow<MapModel?> =
         mapDao.observeById(mapId).map { it?.toDomain() }
 
+    override fun observeCount(): Flow<Int> = mapDao.observeCount()
+
+    override fun observeSyncedCount(): Flow<Int> = mapDao.observeSyncedCount()
+
     override suspend fun createMap(
         title: String,
         template: String,
@@ -61,8 +65,7 @@ class MapsRepositoryImpl(
 
     override suspend fun deleteMap(mapId: String) {
         mapDao.deleteById(mapId)
-        // Локальные метки карты тоже удаляем. На сервере метки должны удаляться
-        // каскадно по FK markers.map_id -> maps.id (ON DELETE CASCADE) — проверь в Supabase.
+        // Локальные метки карты удаляем
         markerDao.deleteByMapId(mapId)
         syncDao.enqueue(
             SyncQueueEntity(

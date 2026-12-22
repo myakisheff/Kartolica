@@ -19,6 +19,16 @@ interface MapDao {
     @Query("SELECT * FROM maps WHERE id = :id")
     fun observeById(id: String): Flow<MapEntity?>
 
+    @Query("SELECT COUNT(*) FROM maps")
+    fun observeCount(): Flow<Int>
+
+    /** Карты без необработанных операций в очереди — считаем их синхронизированными. */
+    @Query(
+        "SELECT COUNT(*) FROM maps " +
+                "WHERE id NOT IN (SELECT recordId FROM sync_queue WHERE tableName = 'maps')",
+    )
+    fun observeSyncedCount(): Flow<Int>
+
     @Query("SELECT * FROM maps WHERE id = :id")
     suspend fun getById(id: String): MapEntity?
 
@@ -30,6 +40,10 @@ interface MapDao {
 
     @Query("DELETE FROM maps WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    /** Перепривязка владельца локальных карт к реальному uid после первого входа. */
+    @Query("UPDATE maps SET owner = :newOwner WHERE owner != :newOwner")
+    suspend fun rebindOwner(newOwner: String)
 }
 
 @Dao
@@ -52,6 +66,10 @@ interface MarkerDao {
 
     @Query("DELETE FROM markers WHERE mapId = :mapId")
     suspend fun deleteByMapId(mapId: String)
+
+    /** Перепривязка автора локальных меток к реальному uid после первого входа. */
+    @Query("UPDATE markers SET author = :newOwner WHERE author != :newOwner")
+    suspend fun rebindAuthor(newOwner: String)
 }
 
 @Dao
@@ -71,4 +89,19 @@ interface SyncDao {
 
     @Upsert
     suspend fun upsertState(state: SyncStateEntity)
+
+    /** Переписываем owner внутри JSON payload, чтобы push прошёл RLS после входа. */
+    @Query(
+        "UPDATE sync_queue SET payload = json_set(payload, '$.owner', :newOwner) " +
+                "WHERE tableName = 'maps' AND json_valid(payload) " +
+                "AND json_extract(payload, '$.owner') != :newOwner",
+    )
+    suspend fun rebindQueueMapsOwner(newOwner: String)
+
+    @Query(
+        "UPDATE sync_queue SET payload = json_set(payload, '$.author', :newOwner) " +
+                "WHERE tableName = 'markers' AND json_valid(payload) " +
+                "AND json_extract(payload, '$.author') != :newOwner",
+    )
+    suspend fun rebindQueueMarkersAuthor(newOwner: String)
 }
