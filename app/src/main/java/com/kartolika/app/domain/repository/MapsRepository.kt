@@ -13,6 +13,12 @@ interface MapsRepository {
 
     fun observeMap(mapId: String): Flow<MapModel?>
 
+    /** Число карт в локальной базе. */
+    fun observeCount(): Flow<Int>
+
+    /** Число карт без необработанных операций в очереди (считаем синхронизированными). */
+    fun observeSyncedCount(): Flow<Int>
+
     /** Создаёт карту локально, id генерируется на клиенте (uuid). */
     suspend fun createMap(
         title: String,
