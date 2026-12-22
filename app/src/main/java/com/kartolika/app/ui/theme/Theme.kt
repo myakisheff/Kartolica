@@ -13,52 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-/*
-private val LightColorScheme = lightColorScheme(
-    primary = BrandTeal,
-    onPrimary = TextOnBrand,
-    primaryContainer = BrandTealLight,
-    onPrimaryContainer = BrandTealDark,
-
-    secondary = BrandCoral,
-    onSecondary = TextOnBrand,
-    tertiary = BrandCoralDark,
-
-    background = BackgroundCream,
-    onBackground = TextGraphite,
-    surface = SurfaceLight,
-    onSurface = TextGraphite,
-    surfaceVariant = DividerWarm,
-    onSurfaceVariant = TextSecondary,
-    outline = GrayWarm,
-
-    error = SyncError,
-    onError = onErrorLight
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = BrandTealLight,
-    onPrimary = BrandTealDark,
-    primaryContainer = BrandTeal,
-    onPrimaryContainer = BrandTealLight,
-
-    secondary = BrandCoral,
-    onSecondary = BackgroundDark,
-    tertiary = BrandCoralDark,
-
-    background = BackgroundDark,
-    onBackground = onBackgroundDark,
-    surface = SurfaceDark,
-    onSurface = onSurfaceDark,
-    surfaceVariant = DividerWarmDark,
-    onSurfaceVariant = onSurfaceVariantDark,
-    outline = GrayWarm,
-
-    error = SyncError,
-    onError = onErrorDark
-)
- */
-
 private val LightColors = lightColorScheme(
     primary = Chir,
     onPrimary = Color.White,
@@ -128,17 +82,6 @@ fun KartolicaTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    /*val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    } */
-
-    //val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val themeMode by ThemeSettings.mode.collectAsState()
     val dark = darkTheme ?: when (themeMode) {

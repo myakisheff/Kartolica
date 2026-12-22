@@ -94,4 +94,6 @@ dependencies {
     ksp("androidx.room3:room3-compiler:3.0.3")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+
+    implementation("androidx.core:core-splashscreen:1.2.0")
 }

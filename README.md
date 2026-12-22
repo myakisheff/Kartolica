@@ -16,8 +16,8 @@ Android-приложение для создания, просмотра и об
 
 ## Запуск
 1. `git clone <URL>`
-2. В `local.properties` укажите `YANDEX_MAPS_API_KEY`, `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
-3. Не забудьте добавить `local.properties` в `.gitignore`.
+2. В `keys.properties` укажите `YANDEX_MAPS_API_KEY`, `SUPABASE_URL` и `SUPABASE_ANON_KEY`.
+3. Не забудьте добавить `keys.properties` в `.gitignore`.
 4. Соберите и запустите проект в Android Studio.
 
 ## Лицензия и сторонние сервисы

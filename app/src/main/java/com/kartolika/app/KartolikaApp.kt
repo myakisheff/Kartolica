@@ -16,7 +16,6 @@ class KartolikaApp : Application() {
         } else {
             MapKitFactory.setApiKey(key)
         }
-
         ServiceLocator.init(this)
     }
 }

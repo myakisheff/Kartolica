@@ -22,7 +22,6 @@ object SupabaseClientProvider {
             install(Postgrest)
             install(Auth)
             requestTimeout = 60.seconds
-            // Позже добавить install(Storage) - фото меток и авторизация.
         }
     }
 }

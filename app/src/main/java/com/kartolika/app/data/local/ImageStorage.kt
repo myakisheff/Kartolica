@@ -13,7 +13,6 @@ import java.io.File
 /**
  * Локальное хранилище фото меток: filesDir/markers/<markerId>/.
  * Полное фото копируется как есть, миниатюра — 256px JPEG с учётом EXIF-поворота.
- * Позже файлы будут загружаться в Supabase Storage, а path заменится на ссылку.
  */
 class ImageStorage(private val context: Context) {
 

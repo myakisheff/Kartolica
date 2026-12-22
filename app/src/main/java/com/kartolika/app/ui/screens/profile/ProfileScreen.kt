@@ -148,8 +148,8 @@ private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifi
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                if (mode == AuthMode.REGISTER) "Уже есть аккаунт — авторизация"
-                else "Нет аккаунта — регистрация",
+                if (mode == AuthMode.REGISTER) "Уже есть аккаунт - авторизация"
+                else "Нет аккаунта - регистрация",
             )
         }
     }

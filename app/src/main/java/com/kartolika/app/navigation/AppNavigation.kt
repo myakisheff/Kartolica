@@ -1,5 +1,9 @@
 package com.kartolika.app.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -19,7 +23,10 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavType
@@ -36,6 +43,7 @@ import com.kartolika.app.ui.screens.map.MapScreen
 import com.kartolika.app.ui.screens.maps.MapsListScreen
 import com.kartolika.app.ui.screens.profile.ProfileScreen
 import com.kartolika.app.ui.screens.settings.SettingsScreen
+import com.kartolika.app.ui.screens.splash.KartolikaSplash
 import kotlinx.coroutines.launch
 
 object Routes {
@@ -54,6 +62,8 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
+    var splashVisible by rememberSaveable { mutableStateOf(true) }
 
     // Восстанавливаем сессию Supabase Auth из хранилища (если пользователь входил ранее).
     LaunchedEffect(Unit) {
@@ -152,5 +162,14 @@ fun AppNavigation() {
                 composable(Routes.ABOUT) { AboutScreen() }
             }
         }
+    }
+
+    // Сплэш-оверлей поверх всего интерфейса: плавно тает после старта.
+    AnimatedVisibility(
+        visible = splashVisible,
+        enter = fadeIn(),
+        exit = fadeOut(tween(250)),
+    ) {
+        KartolikaSplash(onDismiss = { splashVisible = false })
     }
 }
