@@ -1,5 +1,6 @@
 package com.kartolika.app.ui.screens.maps
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -60,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.kartolika.app.data.local.MapThumbnailStorage
 import com.kartolika.app.domain.model.MapModel
+import com.kartolika.app.util.StartupTimer
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -99,8 +101,14 @@ fun MapsListScreen(
     // Карта, для которой открыт диалог подтверждения удаления
     var mapToDelete by remember { mutableStateOf<MapModel?>(null) }
 
+    val context = LocalContext.current
+
     // Первый запуск: пробуем подтянуть данные с Supabase.
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) {
+        StartupTimer.mark("список карт выведен на экран (reportFullyDrawn)")
+        (context as? Activity)?.reportFullyDrawn()
+        viewModel.refresh()
+    }
 
     LaunchedEffect(error) {
         error?.let {

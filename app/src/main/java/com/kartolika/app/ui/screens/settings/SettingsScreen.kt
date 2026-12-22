@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.kartolika.app.data.local.PerfSettings
 import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.ui.theme.ThemeMode
 import com.kartolika.app.ui.theme.ThemeSettings
@@ -105,6 +107,48 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 message,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        Text("Производительность", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Кластеризация схлопывает близкие метки в одну с числом. ",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        val clusteringEnabled by PerfSettings.clusteringEnabled.collectAsState()
+        val perfPanelEnabled by PerfSettings.perfPanelEnabled.collectAsState()
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Кластеризация меток",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Switch(
+                checked = clusteringEnabled,
+                onCheckedChange = { PerfSettings.setClusteringEnabled(it) },
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Панель производительности на карте",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Switch(
+                checked = perfPanelEnabled,
+                onCheckedChange = { PerfSettings.setPerfPanelEnabled(it) },
             )
         }
     }
