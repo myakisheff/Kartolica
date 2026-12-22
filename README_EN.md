@@ -15,8 +15,8 @@ An Android app for creating, viewing, and sharing custom maps with markers and p
 
 ## How to Run
 1. Clone the repository: `git clone <URL>`.
-2. Create or update `local.properties` in the project root and add the following keys: `YANDEX_MAPS_API_KEY`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
-3. Make sure `local.properties` is listed in `.gitignore` so the secrets aren’t committed to the repo.
+2. Create or update `keys.properties` in the project root and add the following keys: `YANDEX_MAPS_API_KEY`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+3. Make sure `keys.properties` is listed in `.gitignore` so the secrets aren’t committed to the repo.
 4. Build and run the project in Android Studio.
 
 ## License and Third‑Party Services

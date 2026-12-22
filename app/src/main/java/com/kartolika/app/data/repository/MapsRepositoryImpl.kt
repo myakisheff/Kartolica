@@ -65,7 +65,6 @@ class MapsRepositoryImpl(
 
     override suspend fun deleteMap(mapId: String) {
         mapDao.deleteById(mapId)
-        // Локальные метки карты удаляем
         markerDao.deleteByMapId(mapId)
         syncDao.enqueue(
             SyncQueueEntity(

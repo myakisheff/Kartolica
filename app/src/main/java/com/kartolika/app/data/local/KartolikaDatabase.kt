@@ -35,8 +35,6 @@ abstract class KartolikaDatabase : RoomDatabase() {
                 KartolikaDatabase::class.java,
                 "kartolika.db",
             )
-                // На этапе разработки: при смене схемы база пересоздаётся, а не падает.
-                // Перед финальноым релизом заменить на нормальные миграции.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
