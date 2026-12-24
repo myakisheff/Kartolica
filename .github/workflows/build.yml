@@ -1,0 +1,59 @@
+name: Android CI (APK)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore keys.properties (из секрета KEYS_PROPERTIES)
+        env:
+          KEYS_PROPERTIES: ${{ secrets.KEYS_PROPERTIES }}
+        run: |
+          if [ -n "$KEYS_PROPERTIES" ]; then
+            printf '%s\n' "$KEYS_PROPERTIES" > keys.properties
+            echo "keys.properties восстановлен из секрета"
+          else
+            printf 'MAPKIT_API_KEY=\nSUPABASE_URL=\nSUPABASE_ANON_KEY=\n' > keys.properties
+            echo '::warning::Секрет KEYS_PROPERTIES не задан — APK соберётся, но работать не будет'
+          fi
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          VERSION=$(git describe --tags --always --dirty)
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Kartolica-${VERSION}-debug.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kartolica-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
