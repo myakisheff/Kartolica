@@ -70,6 +70,9 @@ interface MarkerDao {
     /** Перепривязка автора локальных меток к реальному uid после первого входа. */
     @Query("UPDATE markers SET author = :newOwner WHERE author != :newOwner")
     suspend fun rebindAuthor(newOwner: String)
+    /** Удаление всех mock-меток одной строкой (моки не попадают в push). */
+    @Query("DELETE FROM markers WHERE category = 'mock'")
+    suspend fun deleteMock()
 }
 
 @Dao

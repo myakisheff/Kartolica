@@ -3,6 +3,7 @@ package com.kartolika.app.ui.screens.map
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.kartolika.app.data.local.MockMarkerFactory
 import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.domain.model.MapMarkerModel
 import com.kartolika.app.domain.model.MapModel
@@ -121,6 +122,31 @@ class MapViewModel(
                 syncRepository.syncNow()
             } catch (e: Exception) {
                 android.util.Log.e("MapViewModel", "syncNow failed", e)
+            }
+        }
+    }
+
+    /** N mock-меток прямо в Room (мимо sync_queue — на сервер не уйдут). */
+    fun insertMock() {
+        viewModelScope.launch {
+            try {
+                MockMarkerFactory.insert(
+                    dao = ServiceLocator.database.markerDao(),
+                    mapId = mapId,
+                    author = ServiceLocator.currentUserId(),
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("MapViewModel", "insertMock failed", e)
+            }
+        }
+    }
+
+    fun clearMock() {
+        viewModelScope.launch {
+            try {
+                ServiceLocator.database.markerDao().deleteMock()
+            } catch (e: Exception) {
+                android.util.Log.e("MapViewModel", "clearMock failed", e)
             }
         }
     }

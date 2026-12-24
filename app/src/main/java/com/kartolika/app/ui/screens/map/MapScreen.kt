@@ -414,6 +414,12 @@ fun MapScreen(
                             Text("$n")
                         }
                     }
+                    OutlinedButton(onClick = { viewModel.insertMock() }) {
+                        Text("Mock")
+                    }
+                    OutlinedButton(onClick = { viewModel.clearMock() }) {
+                        Text("Убрать")
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(benchResult, style = MaterialTheme.typography.labelSmall)
