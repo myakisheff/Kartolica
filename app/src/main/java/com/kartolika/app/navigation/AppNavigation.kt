@@ -99,7 +99,7 @@ fun AppNavigation() {
     ) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (currentRoute != Routes.MAPS) TopAppBar(
                     title = {
                         Text(
                             when (currentRoute) {
@@ -148,7 +148,10 @@ fun AppNavigation() {
                     MapsListScreen(
                         onMapClick = { mapId ->
                             navController.navigate(Routes.map(mapId))
-                        }
+                        },
+                        onMenuClick = {
+                            scope.launch { drawerState.open() }
+                        },
                     )
                 }
 
