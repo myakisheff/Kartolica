@@ -15,10 +15,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -147,7 +145,7 @@ fun MapsListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 // Шапка: меню, название, индикатор синхронизации, переключатель режима
                 MapsListHeader(
                     isGridView = isGridView,
@@ -265,21 +263,23 @@ fun MapsListScreen(
                 }
             }
 
-            // Нижний блок: плашка офлайна слева и квадратный FAB справа
-            if (maps.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 8.dp)
-                        .navigationBarsPadding(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            // Нижний блок: квадратный FAB справа (и на пустом экране тоже),
+            // слева от него — плашка офлайна, если карты есть
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (maps.isNotEmpty()) {
                     OfflineBanner(count = maps.size, modifier = Modifier.weight(1f))
-                    CreateFab(onClick = { showCreateDialog = true })
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
+                CreateFab(onClick = { showCreateDialog = true })
             }
         }
     }

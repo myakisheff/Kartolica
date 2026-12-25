@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -98,6 +99,8 @@ fun AppNavigation() {
         }
     ) {
         Scaffold(
+            containerColor = if (currentRoute == Routes.MAPS) Color(0xFFF2EFE9)
+            else MaterialTheme.colorScheme.surface,
             topBar = {
                 if (currentRoute != Routes.MAPS) TopAppBar(
                     title = {
