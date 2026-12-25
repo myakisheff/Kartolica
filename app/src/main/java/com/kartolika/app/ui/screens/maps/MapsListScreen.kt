@@ -170,7 +170,7 @@ fun MapsListScreen(
 
                     maps.isEmpty() -> {
                         Column(
-                            modifier = Modifier.align(Alignment.Center).fillMaxSize(),
+                            modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
