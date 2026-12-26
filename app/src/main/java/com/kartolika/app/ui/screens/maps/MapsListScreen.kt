@@ -198,7 +198,7 @@ fun MapsListScreen(
                                 Text(
                                     "КОЛЛЕКЦИЯ",
                                     color = AccentDark,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 2.sp,
                                 )
@@ -206,7 +206,7 @@ fun MapsListScreen(
                                 Text(
                                     "Мои карты",
                                     color = InkDark,
-                                    fontSize = 28.sp,
+                                    fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
@@ -325,7 +325,7 @@ private fun MapsListHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 20.dp, top = 4.dp),
+            .padding(start = 8.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onMenuClick) {
@@ -339,7 +339,7 @@ private fun MapsListHeader(
         Text(
             "Картолика",
             color = InkDark,
-            fontSize = 26.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.weight(1f))
@@ -439,7 +439,7 @@ private fun CountChip(count: Int) {
         Text(
             text = mapCountText(count),
             color = AccentDark,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -452,7 +452,7 @@ private fun OfflineBanner(count: Int, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
             .background(MintBanner)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -461,11 +461,11 @@ private fun OfflineBanner(count: Int, modifier: Modifier = Modifier) {
             tint = AccentDark,
             modifier = Modifier.size(20.dp),
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = offlineBannerText(count),
             color = AccentDark,
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -533,7 +533,7 @@ private fun MapCard(
             .clip(RoundedCornerShape(28.dp))
             .background(CardLavender)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 22.dp),
+            .padding(horizontal = 18.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Цветовой маркер по полю color (если задан), иначе — точка цвета темы
@@ -550,7 +550,7 @@ private fun MapCard(
             Text(
                 text = map.title,
                 color = InkDark,
-                fontSize = 20.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -559,7 +559,7 @@ private fun MapCard(
             Text(
                 text = relativeDateText(map),
                 color = InkGray,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
             )
         }
 
