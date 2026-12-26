@@ -23,6 +23,7 @@ import com.kartolika.app.data.remote.toEntity
 import com.kartolika.app.data.remote.toIsoTimestamp
 import com.kartolika.app.domain.repository.SyncRepository
 import com.kartolika.app.di.ServiceLocator
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.Json
@@ -42,6 +43,12 @@ class SyncRepositoryImpl(
     private var repairedMapOps = 0
 
     override suspend fun syncNow(): Boolean {
+        // Синхронизация только для авторизованного пользователя: у гостя RLS
+        // (owner/author = auth.uid()) всё равно отклонит и push, и pull.
+        if (SupabaseClientProvider.client.auth.currentSessionOrNull() == null) {
+            Log.i(TAG, "sync пропущена: пользователь не авторизован")
+            return false
+        }
         var pushOk = pushPending()
         // Если при push вернули в очередь недостающие карты (самовосстановление
         // после FK) — сразу второй заход: карты уходят на сервер, а их метки

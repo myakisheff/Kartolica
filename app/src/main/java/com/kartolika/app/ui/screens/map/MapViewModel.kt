@@ -10,7 +10,6 @@ import com.kartolika.app.domain.model.MapMarkerModel
 import com.kartolika.app.domain.model.MapModel
 import com.kartolika.app.domain.repository.MapsRepository
 import com.kartolika.app.domain.repository.MarkersRepository
-import com.kartolika.app.domain.repository.SyncRepository
 import com.yandex.mapkit.geometry.Point
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +22,6 @@ class MapViewModel(
     private val mapId: String,
     private val mapsRepository: MapsRepository,
     private val markersRepository: MarkersRepository,
-    private val syncRepository: SyncRepository,
 ) : ViewModel() {
 
     /** Данные карты из Room. */
@@ -116,18 +114,6 @@ class MapViewModel(
         }
     }
 
-    /** Push локальных меток и pull чужих изменений с сервера. */
-    fun syncNow() {
-        viewModelScope.launch {
-            try {
-                syncRepository.syncNow()
-                PerfSettings.setLastSyncAt(System.currentTimeMillis())
-            } catch (e: Exception) {
-                android.util.Log.e("MapViewModel", "syncNow failed", e)
-            }
-        }
-    }
-
     /** N mock-меток прямо в Room (мимо sync_queue — на сервер не уйдут). */
     fun insertMock() {
         viewModelScope.launch {
@@ -161,7 +147,6 @@ class MapViewModel(
                     mapId = mapId,
                     mapsRepository = ServiceLocator.mapsRepository,
                     markersRepository = ServiceLocator.markersRepository,
-                    syncRepository = ServiceLocator.syncRepository,
                 ) as T
         }
     }

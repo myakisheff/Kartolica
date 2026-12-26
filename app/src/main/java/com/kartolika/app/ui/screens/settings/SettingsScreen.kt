@@ -46,7 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.data.local.PerfSettings
+import com.kartolika.app.data.remote.SupabaseClientProvider
 import com.kartolika.app.di.ServiceLocator
+import io.github.jan.supabase.auth.auth
 import com.kartolika.app.ui.theme.ThemeMode
 import com.kartolika.app.ui.theme.ThemeSettings
 import kotlinx.coroutines.delay
@@ -122,13 +124,20 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     isSyncing = true
                     syncMessage = null
                     scope.launch {
-                        val ok = runCatching { ServiceLocator.syncRepository.syncNow() }
+                        // У гостя синхронизация не выполняется: RLS требует сессию.
+                        val authed = runCatching {
+                            SupabaseClientProvider.client.auth.currentSessionOrNull()
+                        }.getOrNull() != null
+                        val ok = authed && runCatching { ServiceLocator.syncRepository.syncNow() }
                             .getOrDefault(false)
                         isSyncing = false
                         if (ok) {
                             PerfSettings.setLastSyncAt(System.currentTimeMillis())
                             syncOk = true
                             syncMessage = "Синхронизация завершена"
+                        } else if (!authed) {
+                            syncOk = false
+                            syncMessage = "Войдите в аккаунт (Профиль), чтобы синхронизировать."
                         } else {
                             syncOk = false
                             syncMessage = "Не удалось синхронизировать. Проверь интернет и настройки Supabase."
