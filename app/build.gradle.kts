@@ -88,7 +88,6 @@ dependencies {
     // supabase
     implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
     implementation(libs.postgrest.kt)
-    implementation("io.github.jan-tennert.supabase:storage-kt")
 
     // Ktor — движок OkHttp: нативный connect timeout (15 с), ретраи коннекта
     implementation("io.ktor:ktor-client-okhttp:3.6.3")
