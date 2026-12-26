@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import com.kartolika.app.domain.model.MarkerPhoto
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -19,6 +20,9 @@ class ImageStorage(private val context: Context) {
     companion object {
         const val MAX_PHOTOS_PER_MARKER = 5
         private const val THUMB_SIZE = 256
+        /** Полное фото перед загрузкой в облако ужимаем до длинной стороны 2048px, JPEG 85. */
+        private const val UPLOAD_MAX_SIDE = 2048
+        private const val UPLOAD_QUALITY = 85
         private const val TAG = "ImageStorage"
     }
 
@@ -73,6 +77,26 @@ class ImageStorage(private val context: Context) {
         return result
     }
 
+    /**
+     * Готовит фото к загрузке в облако: полное — пережатое (длинная сторона до
+     * 2048px, JPEG 85, EXIF-поворот применён), миниатюра — байты локального файла
+     * как есть. Возвращает null, если локальный файл недоступен.
+     */
+    fun readForUpload(photoPath: String?, thumbPath: String?): Pair<ByteArray, ByteArray>? {
+        val src = photoPath?.let(::File) ?: return null
+        if (!src.exists()) return null
+        val raw = decodeMaxSide(src, UPLOAD_MAX_SIDE) ?: return null
+        val rotated = applyExifRotation(src, raw)
+        if (rotated !== raw) raw.recycle()
+        val full = ByteArrayOutputStream().also {
+            rotated.compress(Bitmap.CompressFormat.JPEG, UPLOAD_QUALITY, it)
+        }.toByteArray()
+        rotated.recycle()
+        val thumb = thumbPath?.let(::File)?.takeIf { it.exists() }?.readBytes() ?: full
+        Log.d(TAG, "readForUpload: full=${full.size}Б, thumb=${thumb.size}Б (${src.name})")
+        return full to thumb
+    }
+
     fun deleteMarkerPhotos(markerId: String) {
         File(context.filesDir, "markers/$markerId").deleteRecursively()
     }
@@ -93,6 +117,17 @@ class ImageStorage(private val context: Context) {
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
         return BitmapFactory.decodeFile(source.absolutePath, decodeOpts)
+    }
+
+    /** Декодирует файл так, чтобы длинная сторона не превышала maxSide. */
+    private fun decodeMaxSide(source: File, maxSide: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeFile(source.absolutePath, opts)
     }
 
     /** Поворачивает миниатюру по EXIF, иначе фото с камеры будут на боку. */

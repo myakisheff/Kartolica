@@ -23,9 +23,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore keys.properties (из секрета KEYS_PROPERTIES)
+      - name: Restore keys.properties (из секретов KEYS_PROPERTIES + YS3_KEYS)
         env:
           KEYS_PROPERTIES: ${{ secrets.KEYS_PROPERTIES }}
+          YS3_KEYS: ${{ secrets.YS3_KEYS }}
         run: |
           if [ -n "$KEYS_PROPERTIES" ]; then
             printf '%s\n' "$KEYS_PROPERTIES" > keys.properties
@@ -33,6 +34,11 @@ jobs:
           else
             printf 'MAPKIT_API_KEY=\nSUPABASE_URL=\nSUPABASE_ANON_KEY=\n' > keys.properties
             echo '::warning::Секрет KEYS_PROPERTIES не задан — APK соберётся, но работать не будет'
+          fi
+          # Yandex Object Storage: YS3_BUCKET, YS3_ACCESS_KEY_ID, YS3_SECRET_ACCESS_KEY
+          if [ -n "$YS3_KEYS" ]; then
+            printf '%s\n' "$YS3_KEYS" >> keys.properties
+            echo "YS3-ключи добавлены в keys.properties"
           fi
 
       - name: Build (release на main, debug на остальных ветках)
