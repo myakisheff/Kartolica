@@ -116,7 +116,6 @@ fun MapsListScreen(
 ) {
     val viewModel: MapListViewModel = viewModel(factory = MapListViewModel.factory())
     val maps by viewModel.maps.collectAsStateWithLifecycle()
-    val isSyncing by viewModel.isSyncing.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -130,11 +129,10 @@ fun MapsListScreen(
 
     val context = LocalContext.current
 
-    // Первый запуск: пробуем подтянуть данные с Supabase.
+    // Первый запуск: только локальные данные из Room; синхронизация — по кнопке в настройках.
     LaunchedEffect(Unit) {
         StartupTimer.mark("список карт выведен на экран (reportFullyDrawn)")
         (context as? Activity)?.reportFullyDrawn()
-        viewModel.refresh()
     }
 
     LaunchedEffect(error) {
@@ -154,7 +152,6 @@ fun MapsListScreen(
                 // Шапка: меню, название, индикатор синхронизации, переключатель режима
                 MapsListHeader(
                     isGridView = isGridView,
-                    isSyncing = isSyncing,
                     onMenuClick = onMenuClick,
                     onListMode = { isGridView = false },
                     onGridMode = { isGridView = true },
@@ -162,15 +159,6 @@ fun MapsListScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 when {
-                    isSyncing && maps.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
                     maps.isEmpty() -> {
                         Column(
                             modifier = Modifier.fillMaxSize(),
@@ -381,7 +369,6 @@ fun MapsListScreen(
 @Composable
 private fun MapsListHeader(
     isGridView: Boolean,
-    isSyncing: Boolean,
     onMenuClick: () -> Unit,
     onListMode: () -> Unit,
     onGridMode: () -> Unit,
@@ -407,14 +394,6 @@ private fun MapsListHeader(
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.weight(1f))
-        if (isSyncing) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
-                color = LocalKartolikaColors.current.accentDark,
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-        }
         ViewModeToggle(
             isGridView = isGridView,
             onListMode = onListMode,
