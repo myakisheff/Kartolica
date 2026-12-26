@@ -31,6 +31,22 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -92,13 +108,25 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
+// Палитра шита создания метки (фиксированная светлая, по макету)
+private val AccentTeal = Color(0xFF2E7D6B)
+private val InkDark = Color(0xFF2A2F35)
+private val InkGray = Color(0xFF6E7378)
+private val SheetWhite = Color(0xFFFFFFFF)
+private val FieldBorder = Color(0xFFD9D6CE)
+private val PlaceholderGrey = Color(0xFFF1EFE9)
+private val PlaceholderIcon = Color(0xFFB8B4A6)
+private val RemoveBadge = Color(0xCC1F2933)
+
 /**
  * Экран карты. mapId приходит из навигации: MapScreen(mapId = ..., onBack = ...).
  * Тап по карте создаёт метку, тап по плейсмарку открывает диалог.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapScreen(
     mapId: String,
+    onTitleChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -108,6 +136,11 @@ fun MapScreen(
     val markers by viewModel.markers.collectAsStateWithLifecycle()
     val selectedMarker by viewModel.selectedMarker.collectAsStateWithLifecycle()
     val pendingPoint by viewModel.pendingPoint.collectAsStateWithLifecycle()
+
+    // Сообщаем шапке (AppNavigation) название текущей карты
+    LaunchedEffect(mapData) {
+        onTitleChange(mapData?.title.orEmpty())
+    }
 
     val markerIcon = remember {
         val drawable = ContextCompat.getDrawable(context, R.drawable.ic_marker)
@@ -427,87 +460,195 @@ fun MapScreen(
         }
     }
 
-    // Диалог создания метки (после долгого зажатия)
-    pendingPoint?.let { point ->
-        AlertDialog(
+    // Шит создания метки (после долгого зажатия) — по макету
+    if (pendingPoint != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { viewModel.dismissNewMarker() },
-            title = { Text("Новая метка") },
-            text = {
-                Column {
+            sheetState = sheetState,
+            containerColor = SheetWhite,
+            contentColor = InkDark,
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+            ) {
+                // Заголовок и «Отмена»
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Широта: %.5f, долгота: %.5f".format(point.latitude, point.longitude),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        "Новая метка",
+                        color = InkDark,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = newCategory,
-                        onValueChange = { newCategory = it },
-                        label = { Text("Название метки") },
-                        singleLine = true,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = newPayload,
-                        onValueChange = { newPayload = it },
-                        label = { Text("Заметка (необязательно)") },
-                        minLines = 2,
-                        maxLines = 4,
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = {
-                            pickPhotos.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        enabled = pickedPhotoUris.size < ImageStorage.MAX_PHOTOS_PER_MARKER,
-                    ) {
-                        Text("Добавить фото (${pickedPhotoUris.size}/5)")
+                    TextButton(onClick = { viewModel.dismissNewMarker() }) {
+                        Text(
+                            "Отмена",
+                            color = AccentTeal,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    if (pickedPhotoUris.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LazyRow(
-                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                        ) {
-                            itemsIndexed(pickedPhotoUris) { index, uri ->
-                                Box {
-                                    AsyncImage(
-                                        model = uri,
-                                        contentDescription = "Фото ${index + 1}",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(64.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                    )
-                                    // Убрать выбранное фото из метки
-                                    Text(
-                                        "✕",
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .size(20.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { pickedPhotoUris = pickedPhotoUris.filterIndexed { i, _ -> i != index } },
-                                    )
-                                }
+                OutlinedTextField(
+                    value = newCategory,
+                    onValueChange = { newCategory = it },
+                    placeholder = { Text("Название", color = InkGray) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentTeal,
+                        unfocusedBorderColor = FieldBorder,
+                        focusedContainerColor = SheetWhite,
+                        unfocusedContainerColor = SheetWhite,
+                        focusedTextColor = InkDark,
+                        unfocusedTextColor = InkDark,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedTextField(
+                    value = newPayload,
+                    onValueChange = { newPayload = it },
+                    placeholder = { Text("Заметка", color = InkGray) },
+                    minLines = 4,
+                    maxLines = 6,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = AccentTeal,
+                        unfocusedBorderColor = FieldBorder,
+                        focusedContainerColor = SheetWhite,
+                        unfocusedContainerColor = SheetWhite,
+                        focusedTextColor = InkDark,
+                        unfocusedTextColor = InkDark,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+                // Фотографии: заголовок + счётчик «N из 5»
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Фотографии",
+                        color = InkDark,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "${pickedPhotoUris.size} из ${ImageStorage.MAX_PHOTOS_PER_MARKER}",
+                        color = InkGray,
+                        fontSize = 13.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(pickedPhotoUris) { index, uri ->
+                        Box {
+                            AsyncImage(
+                                model = uri,
+                                contentDescription = "Фото ${index + 1}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(14.dp)),
+                            )
+                            // Убрать выбранное фото из метки
+                            Text(
+                                "\u2715",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(RemoveBadge)
+                                    .clickable {
+                                        pickedPhotoUris = pickedPhotoUris.filterIndexed { i, _ -> i != index }
+                                    },
+                            )
+                        }
+                    }
+                    // Плитка добавления: пунктирная рамка и «+»
+                    if (pickedPhotoUris.size < ImageStorage.MAX_PHOTOS_PER_MARKER) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(SheetWhite)
+                                    .drawBehind {
+                                        drawRoundRect(
+                                            color = AccentTeal,
+                                            cornerRadius = CornerRadius(14.dp.toPx()),
+                                            style = Stroke(
+                                                width = 1.5.dp.toPx(),
+                                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f)),
+                                            ),
+                                        )
+                                    }
+                                    .clickable {
+                                        pickPhotos.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("+", color = AccentTeal, fontSize = 26.sp)
+                            }
+                        }
+                    }
+                    // Пустые слоты до лимита
+                    val remaining = ImageStorage.MAX_PHOTOS_PER_MARKER - pickedPhotoUris.size -
+                        if (pickedPhotoUris.size < ImageStorage.MAX_PHOTOS_PER_MARKER) 1 else 0
+                    if (remaining > 0) {
+                        items(remaining) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(PlaceholderGrey),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Image,
+                                    contentDescription = null,
+                                    tint = PlaceholderIcon,
+                                    modifier = Modifier.size(26.dp),
+                                )
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
                     onClick = {
                         viewModel.saveNewMarker(newCategory, newPayload, pickedPhotoUris.map { it.toString() })
-                    }
-                ) { Text("Создать") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissNewMarker() }) { Text("Отмена") }
-            },
-        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentTeal,
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text("Сохранить", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 
     // Диалог выбранной метки
