@@ -905,6 +905,7 @@ fun MapScreen(
 
     // Шит карточки метки — по макету
     selectedMarker?.let { marker ->
+        val displayPhotos = marker.photos.filter { !it.path.isNullOrEmpty() }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { viewModel.dismissMarker() },
@@ -919,8 +920,8 @@ fun MapScreen(
                     .padding(bottom = 20.dp),
             ) {
                 // Карусель фото с точками и крестиком закрытия
-                if (marker.photos.isNotEmpty()) {
-                    val pagerState = rememberPagerState { marker.photos.size }
+                if (displayPhotos.isNotEmpty()) {
+                    val pagerState = rememberPagerState { displayPhotos.size }
                     Box {
                         HorizontalPager(
                             state = pagerState,
@@ -929,8 +930,8 @@ fun MapScreen(
                                 .clip(RoundedCornerShape(20.dp)),
                         ) { page ->
                             AsyncImage(
-                                model = File(marker.photos[page].path),
-                                contentDescription = "Фото ${page + 1} из ${marker.photos.size}",
+                                model = displayPhotos[page].path?.let { File(it) },
+                                contentDescription = "Фото ${page + 1} из ${displayPhotos.size}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -955,7 +956,7 @@ fun MapScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        repeat(marker.photos.size) { i ->
+                        repeat(displayPhotos.size) { i ->
                             Box(
                                 modifier = Modifier
                                     .size(8.dp)
@@ -1037,7 +1038,7 @@ fun MapScreen(
     viewingPhotoIndex?.let { startIndex ->
         selectedMarker?.let { marker ->
             PhotoViewerDialog(
-                photos = marker.photos,
+                photos = displayPhotos,
                 initialIndex = startIndex,
                 onDismiss = { viewingPhotoIndex = null },
             )
@@ -1095,7 +1096,7 @@ private fun PhotoViewerDialog(
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 AsyncImage(
-                    model = File(photos[page].path),
+                    model = photos[page].path?.let { File(it) },
                     contentDescription = "Фото ${page + 1} из ${photos.size}",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),

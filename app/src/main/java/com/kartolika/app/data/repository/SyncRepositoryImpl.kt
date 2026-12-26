@@ -2,29 +2,38 @@ package com.kartolika.app.data.repository
 
 import android.util.Log
 import com.kartolika.app.data.local.dao.MapDao
+import com.kartolika.app.data.local.ImageStorage
+import com.kartolika.app.data.local.entity.MarkerEntity
 import com.kartolika.app.data.local.dao.MarkerDao
 import com.kartolika.app.data.local.dao.SyncDao
 import com.kartolika.app.data.local.entity.SyncQueueEntity
 import com.kartolika.app.data.local.entity.SyncStateEntity
 import com.kartolika.app.data.remote.MapDto
+import com.kartolika.app.data.remote.PhotoRef
 import com.kartolika.app.data.remote.MarkerDto
 import com.kartolika.app.data.remote.SupabaseClientProvider
 import com.kartolika.app.data.remote.SyncOps
 import com.kartolika.app.data.remote.SyncTables
 import com.kartolika.app.data.remote.supabaseJson
+import com.kartolika.app.data.remote.toPhotoPathJson
+import com.kartolika.app.data.remote.toPhotoRefs
 import com.kartolika.app.data.remote.toDomain
 import com.kartolika.app.data.remote.toDto
 import com.kartolika.app.data.remote.toEntity
 import com.kartolika.app.data.remote.toIsoTimestamp
 import com.kartolika.app.domain.repository.SyncRepository
+import com.kartolika.app.di.ServiceLocator
+import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.Json
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
 class SyncRepositoryImpl(
     private val syncDao: SyncDao,
     private val mapDao: MapDao,
     private val markerDao: MarkerDao,
+    private val imageStorage: ImageStorage,
 ) : SyncRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -125,7 +134,11 @@ class SyncRepositoryImpl(
                 }
                 SyncTables.MARKERS -> when (op.opType) {
                     SyncOps.DELETE -> client.from(SyncTables.MARKERS).delete { filter { eq("id", op.recordId) } }
-                    else -> client.from(SyncTables.MARKERS).upsert(json.decodeFromString<MarkerDto>(op.payload!!))
+                    else -> {
+                        // Фото грузим в Storage ДО upsert строки, чтобы photo_path ссылался на уже существующие объекты
+                        val dto = uploadMarkerPhotos(op.recordId, json.decodeFromString<MarkerDto>(op.payload!!))
+                        client.from(SyncTables.MARKERS).upsert(dto)
+                    }
                 }
             }
             processed += op.id
@@ -142,6 +155,119 @@ class SyncRepositoryImpl(
             )
             false
         }
+    }
+
+    // ── фото в Supabase Storage ──────────────────────────────────────────────
+
+    private var storageBucketReady = false
+
+    /** Идемпотентно гарантирует публичный bucket markers (без прав — только лог). */
+    private suspend fun ensureStorageBucket() {
+        if (storageBucketReady) return
+        storageBucketReady = true
+        runCatching {
+            SupabaseClientProvider.client.storage.createBucket(BUCKET) { public = true }
+            Log.i(TAG, "storage: создан публичный bucket $BUCKET")
+        }.onFailure {
+            Log.i(TAG, "storage: bucket $BUCKET уже существует или создать не удалось (${it.message})")
+        }
+    }
+
+    /**
+     * Загружает в Storage фото метки без remote-пути и возвращает DTO с обновлённым
+     * photo_path. Сбой одного фото не отменяет остальные и не ломает push строки.
+     */
+    private suspend fun uploadMarkerPhotos(markerId: String, dto: MarkerDto): MarkerDto {
+        val refs = dto.photoPath.toPhotoRefs()
+        if (refs.isEmpty()) return dto
+        ensureStorageBucket()
+        val client = SupabaseClientProvider.client
+        val uid = ServiceLocator.currentUserId()
+        var changed = false
+        val updated = refs.mapIndexed { i, ref ->
+            var r = ref
+            val fullFile = r.path?.takeIf { File(it).exists() }
+            if (r.remotePath == null && fullFile != null) {
+                runCatching {
+                    val key = "$uid/$markerId/$i.jpg"
+                    client.storage.from(BUCKET).upload(key, File(fullFile).readBytes()) { upsert = true }
+                    r = r.copy(remotePath = key)
+                    changed = true
+                    Log.d(TAG, "storage: фото $i метки $markerId загружено ($key)")
+                }.onFailure { Log.e(TAG, "storage: не удалось загрузить фото $i метки $markerId", it) }
+            }
+            val thumbFile = r.thumbPath?.takeIf { File(it).exists() }
+            if (r.remoteThumbPath == null && thumbFile != null) {
+                runCatching {
+                    val key = "$uid/$markerId/${i}_thumb.jpg"
+                    client.storage.from(BUCKET).upload(key, File(thumbFile).readBytes()) { upsert = true }
+                    r = r.copy(remoteThumbPath = key)
+                    changed = true
+                }.onFailure { Log.e(TAG, "storage: не удалось загрузить миниатюру $i метки $markerId", it) }
+            }
+            r
+        }
+        if (!changed) return dto
+        // Запоминаем remote-пути локально, чтобы повторный push не перекачивал файлы
+        mergeRemotePaths(markerId, updated)
+        return dto.copy(photoPath = updated.toPhotoPathJson())
+    }
+
+    /** Переносит remote-пути из успешно загруженных ссылок в локальную запись метки. */
+    private suspend fun mergeRemotePaths(markerId: String, uploaded: List<PhotoRef>) {
+        val entity = markerDao.getById(markerId) ?: return
+        val current = entity.photoPath.toPhotoRefs()
+        if (current.size != uploaded.size) return
+        val merged = current.mapIndexed { i, ref ->
+            ref.copy(
+                remotePath = ref.remotePath ?: uploaded[i].remotePath,
+                remoteThumbPath = ref.remoteThumbPath ?: uploaded[i].remoteThumbPath,
+            )
+        }
+        markerDao.upsert(entity.copy(photoPath = merged.toPhotoPathJson()))
+    }
+
+    /** Скачивает фото метки из Storage, если локальных файлов нет; повторно использует уже скачанные. */
+    private suspend fun hydrateMarkerPhotos(entity: MarkerEntity) {
+        val refs = entity.photoPath.toPhotoRefs()
+        if (refs.isEmpty()) return
+        val client = SupabaseClientProvider.client
+        val markerId = entity.id
+        var changed = false
+        val merged = refs.mapIndexed { i, ref ->
+            var r = ref
+            if (r.path == null || !File(r.path).exists()) {
+                // Уже скачанное фото? Переиспользуем без сети
+                val reused = imageStorage.existingRemotePhotoPath(markerId, i)
+                if (reused != null) {
+                    r = r.copy(path = reused)
+                    changed = true
+                } else if (r.remotePath != null) {
+                    runCatching {
+                        val bytes = client.storage.from(BUCKET).download(r.remotePath!!).bytes()
+                        val saved = imageStorage.persistRemotePhoto(markerId, i, bytes)
+                        r = r.copy(path = saved.path, width = saved.width, height = saved.height)
+                        changed = true
+                        Log.d(TAG, "storage: фото $i метки $markerId скачано")
+                    }.onFailure { Log.e(TAG, "storage: не удалось скачать фото $i метки $markerId", it) }
+                }
+            }
+            if (r.thumbPath == null || !File(r.thumbPath!!).exists()) {
+                val reusedThumb = imageStorage.existingRemoteThumbPath(markerId, i)
+                if (reusedThumb != null) {
+                    r = r.copy(thumbPath = reusedThumb)
+                    changed = true
+                } else if (r.remoteThumbPath != null) {
+                    runCatching {
+                        val bytes = client.storage.from(BUCKET).download(r.remoteThumbPath!!).bytes()
+                        r = r.copy(thumbPath = imageStorage.persistRemotePhotoThumb(markerId, i, bytes))
+                        changed = true
+                    }.onFailure { Log.e(TAG, "storage: не удалось скачать миниатюру $i метки $markerId", it) }
+                }
+            }
+            r
+        }
+        if (changed) markerDao.upsert(entity.copy(photoPath = merged.toPhotoPathJson()))
     }
 
     // ── pull: забираем изменения с последней синхронизации, last-write-wins ───
@@ -192,6 +318,8 @@ class SyncRepositoryImpl(
             val local = markerDao.getById(remote.id)
             if (local == null || remote.updatedAt > local.updatedAt) {
                 markerDao.upsert(remote)
+                // Файлы фото догружаем из Storage, чтобы они появились офлайн
+                hydrateMarkerPhotos(remote)
             }
         }
         syncDao.upsertState(SyncStateEntity(SyncTables.MARKERS, System.currentTimeMillis()))
@@ -201,5 +329,6 @@ class SyncRepositoryImpl(
 
     companion object {
         private const val TAG = "KartolikaSync"
+        private const val BUCKET = "markers"
     }
 }

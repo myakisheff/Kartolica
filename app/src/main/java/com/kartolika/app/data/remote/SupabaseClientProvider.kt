@@ -4,6 +4,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
 import kotlin.time.Duration.Companion.seconds
 
 
@@ -20,6 +21,7 @@ object SupabaseClientProvider {
         if (_client != null) return
         _client = createSupabaseClient(url, anonKey) {
             install(Postgrest)
+            install(Storage)
             install(Auth)
             requestTimeout = 60.seconds
         }

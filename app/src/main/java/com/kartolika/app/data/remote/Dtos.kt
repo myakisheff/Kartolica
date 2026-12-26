@@ -75,11 +75,17 @@ data class MarkerDto(
     @SerialName("updated_at") val updatedAt: String,
 )
 
-/** JSON-представление одного фото метки (хранится массивом в колонке photo_path). */
+/**
+ * JSON-представление одного фото метки (хранится массивом в колонке photo_path).
+ * path/thumb_path — локальные файлы (в Supabase — null), remote_path/remote_thumb_path —
+ * пути объектов в Supabase Storage (локально — null до первой отправки).
+ */
 @kotlinx.serialization.Serializable
 data class PhotoRef(
-    @SerialName("path") val path: String,
+    @SerialName("path") val path: String? = null,
     @SerialName("thumb_path") val thumbPath: String? = null,
+    @SerialName("remote_path") val remotePath: String? = null,
+    @SerialName("remote_thumb_path") val remoteThumbPath: String? = null,
     @SerialName("width") val width: Int? = null,
     @SerialName("height") val height: Int? = null,
 )
@@ -88,19 +94,23 @@ fun String?.toPhotoRefs(): List<PhotoRef> =
     if (this == null) emptyList()
     else runCatching { supabaseJson.decodeFromString<List<PhotoRef>>(this) }.getOrDefault(emptyList())
 
-private fun List<MarkerPhoto>.toPhotoPathJson(): String? {
+fun MarkerPhoto.toPhotoRef(): PhotoRef = PhotoRef(
+    path = path,
+    thumbPath = thumbPath,
+    remotePath = remotePath,
+    remoteThumbPath = remoteThumbPath,
+    width = width.takeIf { it > 0 },
+    height = height.takeIf { it > 0 },
+)
+
+fun List<PhotoRef>.toPhotoPathJson(): String? {
     if (isEmpty()) return null
-    return supabaseJson.encodeToString(
-        map { photo ->
-            PhotoRef(
-                path = photo.path,
-                thumbPath = photo.thumbPath,
-                width = photo.width.takeIf { it > 0 },
-                height = photo.height.takeIf { it > 0 },
-            )
-        },
-    )
+    return supabaseJson.encodeToString(this)
 }
+
+private fun List<MarkerPhoto>.toPhotoPathJson(): String? =
+    if (isEmpty()) null
+    else supabaseJson.encodeToString(map { it.toPhotoRef() })
 
 // Мапперы: Entity <-> Domain <-> DTO
 
@@ -168,6 +178,8 @@ fun MarkerEntity.toDomain(): MapMarkerModel = MapMarkerModel(
         MarkerPhoto(
             path = ref.path,
             thumbPath = ref.thumbPath,
+            remotePath = ref.remotePath,
+            remoteThumbPath = ref.remoteThumbPath,
             width = ref.width ?: 0,
             height = ref.height ?: 0,
         )

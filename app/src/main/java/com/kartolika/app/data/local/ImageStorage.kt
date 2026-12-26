@@ -73,6 +73,37 @@ class ImageStorage(private val context: Context) {
         return result
     }
 
+    /** Сохраняет полноразмерное фото, скачанное из Supabase Storage. */
+    fun persistRemotePhoto(markerId: String, index: Int, fullBytes: ByteArray): MarkerPhoto {
+        val dir = File(context.filesDir, "markers/$markerId").apply { mkdirs() }
+        val fullFile = File(dir, "$index.jpg")
+        fullFile.writeBytes(fullBytes)
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(fullFile.absolutePath, opts)
+        return MarkerPhoto(
+            path = fullFile.absolutePath,
+            thumbPath = null,
+            width = opts.outWidth.coerceAtLeast(0),
+            height = opts.outHeight.coerceAtLeast(0),
+        )
+    }
+
+    /** Сохраняет миниатюру, скачанную из Supabase Storage. */
+    fun persistRemotePhotoThumb(markerId: String, index: Int, thumbBytes: ByteArray): String {
+        val dir = File(context.filesDir, "markers/$markerId").apply { mkdirs() }
+        val thumbFile = File(dir, "${index}_thumb.jpg")
+        thumbFile.writeBytes(thumbBytes)
+        return thumbFile.absolutePath
+    }
+
+    /** Локальный путь полноразмерного фото по соглашению имён, если файл уже скачан. */
+    fun existingRemotePhotoPath(markerId: String, index: Int): String? =
+        File(context.filesDir, "markers/$markerId/$index.jpg").takeIf { it.exists() }?.absolutePath
+
+    /** Локальный путь миниатюры по соглашению имён, если файл уже скачан. */
+    fun existingRemoteThumbPath(markerId: String, index: Int): String? =
+        File(context.filesDir, "markers/$markerId/${index}_thumb.jpg").takeIf { it.exists() }?.absolutePath
+
     fun deleteMarkerPhotos(markerId: String) {
         File(context.filesDir, "markers/$markerId").deleteRecursively()
     }
