@@ -108,7 +108,8 @@ fun List<PhotoRef>.toPhotoPathJson(): String? {
     return supabaseJson.encodeToString(this)
 }
 
-private fun List<MarkerPhoto>.toPhotoPathJson(): String? =
+/** JSON для колонки photo_path из доменной модели (список MarkerPhoto). */
+private fun List<MarkerPhoto>.toPhotosJson(): String? =
     if (isEmpty()) null
     else supabaseJson.encodeToString(map { it.toPhotoRef() })
 
@@ -200,7 +201,7 @@ fun MapMarkerModel.toEntity(): MarkerEntity = MarkerEntity(
     lng = lng,
     category = category,
     payload = payload,
-    photoPath = photos.toPhotoPathJson(),
+    photoPath = photos.toPhotosJson(),
     photoWidth = null,
     photoHeight = null,
     clientUpdatedAt = clientUpdatedAt,
@@ -216,7 +217,7 @@ fun MapMarkerModel.toDto(): MarkerDto = MarkerDto(
     lng = lng,
     category = category,
     payload = payload.toJsonElementOrNull(),
-    photoPath = photos.toPhotoPathJson(),
+    photoPath = photos.toPhotosJson(),
     photoWidth = null,
     photoHeight = null,
     clientUpdatedAt = clientUpdatedAt.toIsoTimestamp(),
