@@ -32,7 +32,15 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -290,31 +298,82 @@ fun MapsListScreen(
     }
 
     if (showCreateDialog) {
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            title = { Text("Новая карта") },
-            text = {
+        // Шит создания карты — в едином стиле с шитом метки
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = {
+                newTitle = ""
+                showCreateDialog = false
+            },
+            sheetState = sheetState,
+            containerColor = LocalKartolikaColors.current.sheetSurface,
+            contentColor = LocalKartolikaColors.current.inkDark,
+        ) {
+            Column(
+                modifier = Modifier
+                    .imePadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+            ) {
+                // Заголовок и «Отмена»
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Новая карта",
+                        color = LocalKartolikaColors.current.inkDark,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        newTitle = ""
+                        showCreateDialog = false
+                    }) {
+                        Text(
+                            "Отмена",
+                            color = LocalKartolikaColors.current.accentTeal,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { newTitle = it },
-                    label = { Text("Название") },
+                    placeholder = { Text("Название", color = LocalKartolikaColors.current.inkGray) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = LocalKartolikaColors.current.accentTeal,
+                        unfocusedBorderColor = LocalKartolikaColors.current.fieldBorder,
+                        focusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        unfocusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        focusedTextColor = LocalKartolikaColors.current.inkDark,
+                        unfocusedTextColor = LocalKartolikaColors.current.inkDark,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-            },
-            confirmButton = {
-                TextButton(
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
                     onClick = {
                         viewModel.createMap(newTitle.ifBlank { "Без названия" })
                         newTitle = ""
                         showCreateDialog = false
-                    }
-                ) { Text("Создать") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("Отмена") }
-            },
-        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    Text("Создать", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }
 
