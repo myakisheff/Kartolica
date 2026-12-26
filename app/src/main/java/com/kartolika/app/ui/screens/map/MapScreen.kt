@@ -94,7 +94,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.yandex.mapkit.geometry.Point
-import com.yandex.mapkit.animation.Animation
 import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.mapview.MapView
 import com.yandex.mapkit.map.Map
@@ -291,11 +290,7 @@ fun MapScreen(
                 }
                 if (!cameraCentered) {
                     cameraCentered = true
-                    map.move(
-                        CameraPosition(pt, 15f, 0f, 0f),
-                        Animation(Animation.Type.SMOOTH, 0.5f),
-                        null,
-                    )
+                    map.move(CameraPosition(pt, 15f, 0f, 0f))
                 }
             }
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
@@ -326,11 +321,7 @@ fun MapScreen(
                         zIndex = 100f
                     }
                 }
-                map.move(
-                    CameraPosition(pt, 15f, 0f, 0f),
-                    Animation(Animation.Type.SMOOTH, 0.5f),
-                    null,
-                )
+                map.move(CameraPosition(pt, 15f, 0f, 0f))
             }
             for (p in providers) {
                 val enabled = runCatching { locationManager.isProviderEnabled(p) }.getOrDefault(false)
