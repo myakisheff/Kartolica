@@ -32,6 +32,22 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.domain.repository.AuthSession
 
 /** Режим формы для неавторизованного пользователя. */
@@ -56,7 +72,196 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifier) {
-    var mode by rememberSaveable { mutableStateOf(AuthMode.REGISTER) }
+    // 08a (регистрация) остаётся в прежнем виде, 08 (вход) — по макету
+    var mode by rememberSaveable { mutableStateOf(AuthMode.LOGIN) }
+    if (mode == AuthMode.REGISTER) {
+        RegisterContent(viewModel, onSwitchToLogin = {
+            mode = AuthMode.LOGIN
+            viewModel.clearMessages()
+        }, modifier = modifier)
+    } else {
+        LoginContent(viewModel, onSwitchToRegister = {
+            mode = AuthMode.REGISTER
+            viewModel.clearMessages()
+        }, modifier = modifier)
+    }
+}
+
+/** Вход по макету 08: аватар, капс-заголовок «АККАУНТ», поля с иконками, кнопка «Войти». */
+@Composable
+private fun LoginContent(
+    viewModel: ProfileViewModel,
+    onSwitchToRegister: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKartolikaColors.current
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    val info by viewModel.info.collectAsStateWithLifecycle()
+    val error by viewModel.error.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(top = 8.dp, bottom = 24.dp),
+    ) {
+        // Аватар-заглушка
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(colors.mintFab),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Person,
+                contentDescription = null,
+                tint = colors.onMint,
+                modifier = Modifier.size(30.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            "АККАУНТ",
+            color = colors.accentDark,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 2.sp,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            "Войдите в Картолику",
+            color = colors.inkDark,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            "Войдите, чтобы сохранять карты на устройстве и синхронизировать их при подключении к сети.",
+            color = colors.inkGray,
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+        Text(
+            "Электронная почта",
+            color = colors.inkDark,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            placeholder = { Text("name@example.com", color = colors.inkGray) },
+            leadingIcon = {
+                Icon(Icons.Outlined.Email, contentDescription = null, tint = colors.iconGray)
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.accentTeal,
+                unfocusedBorderColor = colors.fieldBorder,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedTextColor = colors.inkDark,
+                unfocusedTextColor = colors.inkDark,
+                cursorColor = colors.accentTeal,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Пароль",
+            color = colors.inkDark,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            placeholder = { Text("Введите пароль", color = colors.inkGray) },
+            leadingIcon = {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.iconGray)
+            },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.accentTeal,
+                unfocusedBorderColor = colors.fieldBorder,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedTextColor = colors.inkDark,
+                unfocusedTextColor = colors.inkDark,
+                cursorColor = colors.accentTeal,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        error?.let { message ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(message, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
+        info?.let { message ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(message, color = colors.accentTeal, fontSize = 13.sp)
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+            onClick = { viewModel.signIn(email, password) },
+            enabled = !isLoading,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text("Войти", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Зарегистрироваться",
+            color = colors.deleteRed,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .clickable(onClick = onSwitchToRegister)
+                .padding(vertical = 6.dp),
+        )
+    }
+}
+
+/** Регистрация — прежний вид (08a не меняем). */
+@Composable
+private fun RegisterContent(
+    viewModel: ProfileViewModel,
+    onSwitchToLogin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     val info by viewModel.info.collectAsStateWithLifecycle()
@@ -73,15 +278,11 @@ private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifi
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            if (mode == AuthMode.REGISTER) "Создать аккаунт" else "Вход",
+            "Создать аккаунт",
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(
-            if (mode == AuthMode.REGISTER) {
-                "Аккаунт нужен для синхронизации карт и меток между устройствами."
-            } else {
-                "Войди, чтобы синхронизировать карты и метки между устройствами."
-            },
+            "Аккаунт нужен для синхронизации карт и меток между устройствами.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -121,11 +322,7 @@ private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifi
 
         Button(
             onClick = {
-                if (mode == AuthMode.REGISTER) {
-                    viewModel.signUp(email, password)
-                } else {
-                    viewModel.signIn(email, password)
-                }
+                viewModel.signUp(email, password)
             },
             enabled = !isLoading,
             modifier = Modifier.fillMaxWidth(),
@@ -137,20 +334,14 @@ private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifi
                 )
                 Spacer(modifier = Modifier.size(8.dp))
             }
-            Text(if (mode == AuthMode.REGISTER) "Зарегистрироваться" else "Войти")
+            Text("Зарегистрироваться")
         }
 
         TextButton(
-            onClick = {
-                mode = if (mode == AuthMode.REGISTER) AuthMode.LOGIN else AuthMode.REGISTER
-                viewModel.clearMessages()
-            },
+            onClick = onSwitchToLogin,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                if (mode == AuthMode.REGISTER) "Уже есть аккаунт - авторизация"
-                else "Нет аккаунта - регистрация",
-            )
+            Text("Уже есть аккаунт - авторизация")
         }
     }
 }
