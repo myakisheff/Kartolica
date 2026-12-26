@@ -91,6 +91,7 @@ import com.yandex.mapkit.mapview.MapView
 import com.yandex.mapkit.map.Map
 import com.yandex.runtime.image.ImageProvider
 import com.kartolika.app.R
+import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.data.local.ImageStorage
 import com.kartolika.app.data.local.MapThumbnailStorage
 import com.kartolika.app.domain.model.MarkerPhoto
@@ -116,19 +117,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
-// Палитра шита создания метки (фиксированная светлая, по макету)
-private val AccentTeal = Color(0xFF2E7D6B)
-private val InkDark = Color(0xFF2A2F35)
-private val InkGray = Color(0xFF6E7378)
-private val SheetWhite = Color(0xFFFFFFFF)
-private val FieldBorder = Color(0xFFD9D6CE)
-private val PlaceholderGrey = Color(0xFFF1EFE9)
-private val PlaceholderIcon = Color(0xFFB8B4A6)
-private val RemoveBadge = Color(0xCC1F2933)
-private val AccentCoral = Color(0xFFF2794B)
-private val DotInactive = Color(0xFFE4E2EC)
-private val DeleteRed = Color(0xFFD0502A)
-private val DividerGrey = Color(0xFFEAE8E1)
 
 /** Подпись даты создания метки: сегодня, вчера или дата. */
 private fun createdLabel(createdAtMillis: Long): String {
@@ -491,8 +479,8 @@ fun MapScreen(
         ModalBottomSheet(
             onDismissRequest = { viewModel.dismissNewMarker() },
             sheetState = sheetState,
-            containerColor = SheetWhite,
-            contentColor = InkDark,
+            containerColor = LocalKartolikaColors.current.sheetSurface,
+            contentColor = LocalKartolikaColors.current.inkDark,
         ) {
             Column(
                 modifier = Modifier
@@ -505,7 +493,7 @@ fun MapScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Новая метка",
-                        color = InkDark,
+                        color = LocalKartolikaColors.current.inkDark,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
@@ -513,7 +501,7 @@ fun MapScreen(
                     TextButton(onClick = { viewModel.dismissNewMarker() }) {
                         Text(
                             "Отмена",
-                            color = AccentTeal,
+                            color = LocalKartolikaColors.current.accentTeal,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -524,16 +512,16 @@ fun MapScreen(
                 OutlinedTextField(
                     value = newCategory,
                     onValueChange = { newCategory = it },
-                    placeholder = { Text("Название", color = InkGray) },
+                    placeholder = { Text("Название", color = LocalKartolikaColors.current.inkGray) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentTeal,
-                        unfocusedBorderColor = FieldBorder,
-                        focusedContainerColor = SheetWhite,
-                        unfocusedContainerColor = SheetWhite,
-                        focusedTextColor = InkDark,
-                        unfocusedTextColor = InkDark,
+                        focusedBorderColor = LocalKartolikaColors.current.accentTeal,
+                        unfocusedBorderColor = LocalKartolikaColors.current.fieldBorder,
+                        focusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        unfocusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        focusedTextColor = LocalKartolikaColors.current.inkDark,
+                        unfocusedTextColor = LocalKartolikaColors.current.inkDark,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -542,17 +530,17 @@ fun MapScreen(
                 OutlinedTextField(
                     value = newPayload,
                     onValueChange = { newPayload = it },
-                    placeholder = { Text("Заметка", color = InkGray) },
+                    placeholder = { Text("Заметка", color = LocalKartolikaColors.current.inkGray) },
                     minLines = 4,
                     maxLines = 6,
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = AccentTeal,
-                        unfocusedBorderColor = FieldBorder,
-                        focusedContainerColor = SheetWhite,
-                        unfocusedContainerColor = SheetWhite,
-                        focusedTextColor = InkDark,
-                        unfocusedTextColor = InkDark,
+                        focusedBorderColor = LocalKartolikaColors.current.accentTeal,
+                        unfocusedBorderColor = LocalKartolikaColors.current.fieldBorder,
+                        focusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        unfocusedContainerColor = LocalKartolikaColors.current.sheetSurface,
+                        focusedTextColor = LocalKartolikaColors.current.inkDark,
+                        unfocusedTextColor = LocalKartolikaColors.current.inkDark,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -562,14 +550,14 @@ fun MapScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Фотографии",
-                        color = InkDark,
+                        color = LocalKartolikaColors.current.inkDark,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         "${pickedPhotoUris.size} из ${ImageStorage.MAX_PHOTOS_PER_MARKER}",
-                        color = InkGray,
+                        color = LocalKartolikaColors.current.inkGray,
                         fontSize = 13.sp,
                     )
                 }
@@ -611,10 +599,10 @@ fun MapScreen(
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(SheetWhite)
+                                    .background(LocalKartolikaColors.current.sheetSurface)
                                     .drawBehind {
                                         drawRoundRect(
-                                            color = AccentTeal,
+                                            color = LocalKartolikaColors.current.accentTeal,
                                             cornerRadius = CornerRadius(14.dp.toPx()),
                                             style = Stroke(
                                                 width = 1.5.dp.toPx(),
@@ -629,7 +617,7 @@ fun MapScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("+", color = AccentTeal, fontSize = 26.sp)
+                                Text("+", color = LocalKartolikaColors.current.accentTeal, fontSize = 26.sp)
                             }
                         }
                     }
@@ -642,13 +630,13 @@ fun MapScreen(
                                 modifier = Modifier
                                     .size(72.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(PlaceholderGrey),
+                                    .background(LocalKartolikaColors.current.placeholderBg),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     Icons.Outlined.Image,
                                     contentDescription = null,
-                                    tint = PlaceholderIcon,
+                                    tint = LocalKartolikaColors.current.placeholderIcon,
                                     modifier = Modifier.size(26.dp),
                                 )
                             }
@@ -666,8 +654,8 @@ fun MapScreen(
                         .height(52.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = AccentTeal,
-                        contentColor = Color.White,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
                     Text("Сохранить", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -682,8 +670,8 @@ fun MapScreen(
         ModalBottomSheet(
             onDismissRequest = { viewModel.dismissMarker() },
             sheetState = sheetState,
-            containerColor = SheetWhite,
-            contentColor = InkDark,
+            containerColor = LocalKartolikaColors.current.sheetSurface,
+            contentColor = LocalKartolikaColors.current.inkDark,
         ) {
             Column(
                 modifier = Modifier
@@ -734,7 +722,7 @@ fun MapScreen(
                                     .size(8.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (i == pagerState.currentPage) AccentCoral else DotInactive
+                                        if (i == pagerState.currentPage) AccentCoral else LocalKartolikaColors.current.dotInactive
                                     ),
                             )
                         }
@@ -745,7 +733,7 @@ fun MapScreen(
                 // Название и заметка
                 Text(
                     text = marker.category ?: "Без названия",
-                    color = InkDark,
+                    color = LocalKartolikaColors.current.inkDark,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -753,7 +741,7 @@ fun MapScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = note,
-                        color = InkDark,
+                        color = LocalKartolikaColors.current.inkDark,
                         fontSize = 15.sp,
                         lineHeight = 22.sp,
                     )
@@ -765,19 +753,19 @@ fun MapScreen(
                     Icon(
                         Icons.Outlined.Schedule,
                         contentDescription = null,
-                        tint = InkGray,
+                        tint = LocalKartolikaColors.current.inkGray,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = createdLabel(marker.createdAt),
-                        color = InkGray,
+                        color = LocalKartolikaColors.current.inkGray,
                         fontSize = 13.sp,
                     )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = DividerGrey, thickness = 1.dp)
+                HorizontalDivider(color = LocalKartolikaColors.current.divider, thickness = 1.dp)
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Удаление
@@ -791,13 +779,13 @@ fun MapScreen(
                     Icon(
                         Icons.Outlined.Delete,
                         contentDescription = null,
-                        tint = DeleteRed,
+                        tint = LocalKartolikaColors.current.deleteRed,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         "Удалить",
-                        color = DeleteRed,
+                        color = LocalKartolikaColors.current.deleteRed,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                     )

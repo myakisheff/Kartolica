@@ -102,11 +102,7 @@ fun AppNavigation() {
         }
     ) {
         Scaffold(
-            containerColor = if (currentRoute == Routes.MAPS || currentRoute == Routes.SETTINGS) {
-                Color(0xFFF2EFE9)
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
+            containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 if (currentRoute != Routes.MAPS) TopAppBar(
                     title = {

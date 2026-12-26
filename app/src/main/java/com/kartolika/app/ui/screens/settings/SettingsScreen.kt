@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kartolika.app.R
+import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.data.local.PerfSettings
 import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.ui.theme.ThemeMode
@@ -97,20 +98,20 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(CardLavender)
+                .background(LocalKartolikaColors.current.card)
                 .padding(20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(R.drawable.ic_theme_system),
                     contentDescription = null,
-                    tint = AccentTeal,
+                    tint = LocalKartolikaColors.current.accentTeal,
                     modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = remember(tick, lastSyncAt) { lastSyncLabel(lastSyncAt) },
-                    color = InkDark,
+                    color = LocalKartolikaColors.current.inkDark,
                     fontSize = 15.sp,
                 )
             }
@@ -135,10 +136,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 },
                 enabled = !isSyncing,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.5.dp, AccentTeal),
+                border = BorderStroke(1.5.dp, LocalKartolikaColors.current.accentTeal),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = Color.Transparent,
-                    contentColor = AccentTeal,
+                    contentColor = LocalKartolikaColors.current.accentTeal,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +149,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = AccentTeal,
+                        color = LocalKartolikaColors.current.accentTeal,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
@@ -162,7 +163,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     message,
-                    color = if (syncOk) InkGray else DeleteRed,
+                    color = if (syncOk) LocalKartolikaColors.current.inkGray else LocalKartolikaColors.current.deleteRed,
                     fontSize = 13.sp,
                 )
             }
@@ -175,7 +176,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(CardLavender),
+                .background(LocalKartolikaColors.current.card),
         ) {
             SettingSwitchRow(
                 label = "Кластеризация меток",
@@ -183,7 +184,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 onCheckedChange = { PerfSettings.setClusteringEnabled(it) },
             )
             HorizontalDivider(
-                color = DividerGrey,
+                color = LocalKartolikaColors.current.divider,
                 thickness = 1.dp,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
@@ -211,7 +212,7 @@ private fun SettingSwitchRow(
     ) {
         Text(
             label,
-            color = InkDark,
+            color = LocalKartolikaColors.current.inkDark,
             fontSize = 16.sp,
             modifier = Modifier.weight(1f),
         )
@@ -219,7 +220,7 @@ private fun SettingSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedTrackColor = AccentTeal,
+                checkedTrackColor = LocalKartolikaColors.current.accentTeal,
                 checkedThumbColor = Color.White,
                 uncheckedTrackColor = Color(0xFFF2EFE9),
                 uncheckedThumbColor = Color(0xFF8A8578),
@@ -234,7 +235,7 @@ private fun SettingSwitchRow(
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        color = AccentDark,
+        color = LocalKartolikaColors.current.accentDark,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 2.sp,
@@ -248,7 +249,7 @@ private fun ThemeSegmented(selected: ThemeMode) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(CardLavender)
+            .background(LocalKartolikaColors.current.card)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -256,13 +257,13 @@ private fun ThemeSegmented(selected: ThemeMode) {
             val isSelected = option.mode == selected
             Text(
                 option.label,
-                color = if (isSelected) InkDark else InkGray,
+                color = if (isSelected) LocalKartolikaColors.current.inkDark else LocalKartolikaColors.current.inkGray,
                 fontSize = 15.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(if (isSelected) MintActive else Color.Transparent)
+                    .background(if (isSelected) LocalKartolikaColors.current.mintActive else Color.Transparent)
                     .clickable { ThemeSettings.set(option.mode) }
                     .padding(vertical = 12.dp),
                 textAlign = TextAlign.Center,
@@ -299,12 +300,3 @@ private val themeOptions = listOf(
     ThemeOption(ThemeMode.DARK, "Тёмная"),
 )
 
-// Фиксированная светлая палитра макета 09
-private val CardLavender = Color(0xFFE4E2EC)
-private val MintActive = Color(0xFFA9D8C5)
-private val AccentDark = Color(0xFF1F5C4E)
-private val AccentTeal = Color(0xFF2E7D6B)
-private val InkDark = Color(0xFF2A2F35)
-private val InkGray = Color(0xFF6E7378)
-private val DeleteRed = Color(0xFFD0502A)
-private val DividerGrey = Color(0xFFD2CFC8)
