@@ -21,7 +21,11 @@ object SupabaseClientProvider {
     fun init(url: String, anonKey: String) {
         if (_client != null) return
         _client = createSupabaseClient(url, anonKey) {
-            install(Postgrest)
+            // ВАЖНО: у Postgrest свой таймаут с дефолтом 30 с, который применяется
+            // per-request (PostgrestImpl: timeout { requestTimeoutMillis = config.timeout })
+            // и ПЕРЕКРЫВАЕТ requestTimeout ниже. Без этого любой POST к таблицам
+            // обрывается на 30-й секунде, а не на 120-й (видно в логах: request_timeout=30000).
+            install(Postgrest) { timeout = 120.seconds }
             install(Auth)
             // Сеть РФ↔Supabase нестабильна: на коннект даём 15 с (быстрый фейл
             // вместо 60-секундного зависания), общий лимит запроса — 2 минуты.

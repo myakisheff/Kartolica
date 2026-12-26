@@ -35,7 +35,14 @@ object ServiceLocator {
     val imageStorage: ImageStorage by lazy { ImageStorage(appContext) }
 
     val syncRepository: SyncRepository by lazy {
-        SyncRepositoryImpl(database.syncDao(), database.mapDao(), database.markerDao())
+        SyncRepositoryImpl(
+            syncDao = database.syncDao(),
+            mapDao = database.mapDao(),
+            markerDao = database.markerDao(),
+            imageStorage = imageStorage,
+            // У старых delete-операций в очереди payload пустой — автор берём из сессии.
+            fallbackPhotoAuthor = { currentUserId() },
+        )
     }
 
     val authRepository: AuthRepository by lazy { AuthRepositoryImpl() }

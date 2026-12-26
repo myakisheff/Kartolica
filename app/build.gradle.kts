@@ -26,7 +26,12 @@ android {
         applicationId = "com.kartolika.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // versionCode автоматический: CI передаёт VERSION_CODE (номер запуска CI),
+        // каждая CI-сборка монотонно выше предыдущей и ставится поверх старой.
+        // В Android Studio fallback = 1. versionName меняется вручную — когда
+        // релиз считаем семантически новым; тег релиза в CI строится как
+        // v<versionName>.<run_number> и совпадает с версией APK.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -38,6 +43,10 @@ android {
         )
         buildConfigField("String", "SUPABASE_URL", "\"${keysProperties["SUPABASE_URL"]}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${keysProperties["SUPABASE_ANON_KEY"]}\"")
+        // Yandex Object Storage (фото меток): пустые значения = функция выключена.
+        buildConfigField("String", "YS3_BUCKET", "\"${keysProperties.getProperty("YS3_BUCKET", "")}\"")
+        buildConfigField("String", "YS3_ACCESS_KEY_ID", "\"${keysProperties.getProperty("YS3_ACCESS_KEY_ID", "")}\"")
+        buildConfigField("String", "YS3_SECRET_ACCESS_KEY", "\"${keysProperties.getProperty("YS3_SECRET_ACCESS_KEY", "")}\"")
     }
 
     buildTypes {
