@@ -4,7 +4,6 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
-import io.github.jan.supabase.storage.Storage
 import io.ktor.client.engine.okhttp.OkHttp
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
@@ -23,11 +22,9 @@ object SupabaseClientProvider {
         if (_client != null) return
         _client = createSupabaseClient(url, anonKey) {
             install(Postgrest)
-            install(Storage)
             install(Auth)
-            // Сеть РФ↔Supabase нестабильна: на коннект даём 15 с (быстрый фейл ->
-            // срабатывает ретрай uploadWithRetry), а общий лимит запроса поднят
-            // до 2 минут, чтобы большое фото не обрывалось на медленном канале.
+            // Сеть РФ↔Supabase нестабильна: на коннект даём 15 с (быстрый фейл
+            // вместо 60-секундного зависания), общий лимит запроса — 2 минуты.
             httpEngine = OkHttp.create {
                 config {
                     connectTimeout(15, TimeUnit.SECONDS)
