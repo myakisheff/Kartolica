@@ -112,6 +112,7 @@ fun AppNavigation() {
                                 Routes.MAP ->
                                     if (mapScreenTitle.isBlank()) "Карта" else mapScreenTitle
                                 Routes.ABOUT -> "О приложении"
+                                Routes.PROFILE -> "Профиль"
                                 else -> stringResource(R.string.app_name)
                             }
                         )
