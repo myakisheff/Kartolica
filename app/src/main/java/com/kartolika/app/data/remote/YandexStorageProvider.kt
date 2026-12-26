@@ -59,6 +59,9 @@ object YandexStorageProvider {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(120, TimeUnit.SECONDS)
+            // DNS-резолв в connectTimeout не входит: callTimeout ограничивает
+            // вызов целиком, чтобы зависший DNS не подвешивал синхронизацию.
+            .callTimeout(120, TimeUnit.SECONDS)
             .build()
     }
 
