@@ -26,7 +26,12 @@ android {
         applicationId = "com.kartolika.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // versionCode автоматический: CI передаёт VERSION_CODE (номер запуска CI),
+        // каждая CI-сборка монотонно выше предыдущей и ставится поверх старой.
+        // В Android Studio fallback = 1. versionName меняется вручную — когда
+        // релиз считаем семантически новым; тег релиза в CI строится как
+        // v<versionName>.<run_number> и совпадает с версией APK.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

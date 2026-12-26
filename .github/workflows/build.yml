@@ -42,6 +42,9 @@ jobs:
           fi
 
       - name: Build (release на main, debug на остальных ветках)
+        env:
+          # Автоверсионирование: versionCode = номер запуска CI
+          VERSION_CODE: ${{ github.run_number }}
         run: |
           chmod +x gradlew
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
