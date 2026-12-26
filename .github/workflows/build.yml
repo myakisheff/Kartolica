@@ -47,6 +47,8 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
+          # Слеш в имени ветки запрещён в именах артефактов — заменяем на _
+          SAFE_REF="${GITHUB_REF_NAME//\//_}"
           if [ "${GITHUB_REF_NAME}" = "main" ]; then
             VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
             TAG="v${VERSION}.${GITHUB_RUN_NUMBER}"
@@ -56,10 +58,11 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "dist/Kartolica-${TAG}-debug.apk"
           fi
           echo "TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "SAFE_REF=${SAFE_REF}" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kartolica-apk-${{ github.ref_name }}-${{ github.run_number }}
+          name: Kartolica-apk-${{ env.SAFE_REF }}-${{ github.run_number }}
           path: dist/*.apk
           if-no-files-found: error
 
