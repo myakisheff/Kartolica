@@ -3,6 +3,12 @@ package com.kartolika.app.ui.screens.map
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PointF
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Paint
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
@@ -38,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +94,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.yandex.mapkit.geometry.Point
+import com.yandex.mapkit.animation.Animation
 import com.yandex.mapkit.map.CameraPosition
 import com.yandex.mapkit.mapview.MapView
 import com.yandex.mapkit.map.Map
@@ -129,6 +138,29 @@ private fun createdLabel(createdAtMillis: Long): String {
         today.minusDays(1) -> "Создано вчера"
         else -> "Создано " + created.format(DateTimeFormatter.ofPattern("d MMMM"))
     }
+}
+
+/**
+ * Иконка позиции пользователя: teal-точка с белой обводкой и полупрозрачным ореолом.
+ */
+private fun userLocationBitmap(density: Float): Bitmap {
+    val size = (52 * density).toInt().coerceAtLeast(52)
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val c = size / 2f
+    // Ореол: teal 15%
+    canvas.drawCircle(c, c, 24 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x262E7D6B
+    })
+    // Белая обводка точки
+    canvas.drawCircle(c, c, 11 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt()
+    })
+    // Точка: teal
+    canvas.drawCircle(c, c, 8 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF2E7D6B.toInt()
+    })
+    return bitmap
 }
 
 /**
@@ -216,6 +248,101 @@ fun MapScreen(
             mapWindow.map.move(
                 CameraPosition(Point(55.751574, 37.573856), 14f, 0f, 0f)
             )
+        }
+    }
+
+    // ==== Моё местоположение ====
+    val locationManager = remember {
+        context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var showUserLocation by rememberSaveable { mutableStateOf(false) }
+    val userIconStyle = remember { IconStyle().apply { anchor = PointF(0.5f, 0.5f) } }
+    val userLocationIcon = remember { ImageProvider.fromBitmap(userLocationBitmap(density)) }
+    val userPlacemark = remember { mutableStateOf<PlacemarkMapObject?>(null) }
+
+    val requestLocationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasLocationPermission = granted
+        if (granted) showUserLocation = true
+    }
+
+    // Подписка на обновления позиции и метка на карте (жизненный цикл привязан к экрану)
+    DisposableEffect(showUserLocation, hasLocationPermission) {
+        val listener = object : LocationListener {
+            var cameraCentered = false
+            override fun onLocationChanged(location: Location) {
+                val pt = Point(location.latitude, location.longitude)
+                val map = mapView.mapWindow.map
+                val pm = userPlacemark.value
+                if (pm == null) {
+                    userPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
+                        setIcon(userLocationIcon, userIconStyle)
+                        zIndex = 100f
+                    }
+                } else {
+                    pm.geometry = pt
+                }
+                if (!cameraCentered) {
+                    cameraCentered = true
+                    map.move(
+                        CameraPosition(pt, 15f, 0f, 0f),
+                        Animation(Animation.Type.SMOOTH, 0.5f),
+                        null,
+                    )
+                }
+            }
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+        }
+
+        if (showUserLocation && hasLocationPermission) {
+            // Мгновенный центр по последней известной позиции
+            val providers = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER,
+            )
+            var lastLoc: Location? = null
+            for (p in providers) {
+                val enabled = runCatching { locationManager.isProviderEnabled(p) }.getOrDefault(false)
+                if (!enabled) continue
+                val loc = runCatching { locationManager.getLastKnownLocation(p) }.getOrNull()
+                if (loc != null && (lastLoc == null || loc.accuracy < lastLoc!!.accuracy)) lastLoc = loc
+            }
+            val map = mapView.mapWindow.map
+            if (lastLoc != null) {
+                val pt = Point(lastLoc!!.latitude, lastLoc!!.longitude)
+                if (userPlacemark.value == null) {
+                    userPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
+                        setIcon(userLocationIcon, userIconStyle)
+                        zIndex = 100f
+                    }
+                }
+                map.move(
+                    CameraPosition(pt, 15f, 0f, 0f),
+                    Animation(Animation.Type.SMOOTH, 0.5f),
+                    null,
+                )
+            }
+            for (p in providers) {
+                val enabled = runCatching { locationManager.isProviderEnabled(p) }.getOrDefault(false)
+                if (!enabled) continue
+                runCatching { locationManager.requestLocationUpdates(p, 1000L, 1f, listener) }
+            }
+        }
+
+        onDispose {
+            locationManager.removeUpdates(listener)
+            userPlacemark.value?.let { mapView.mapWindow.map.mapObjects.remove(it) }
+            userPlacemark.value = null
         }
     }
 
@@ -418,6 +545,36 @@ fun MapScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { mapView },
         )
+
+        // Кнопка «Моё местоположение»: запрос разрешения и показ позиции на карте
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f))
+                    .clickable {
+                        if (!hasLocationPermission) {
+                            requestLocationPermission.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                        } else {
+                            showUserLocation = !showUserLocation
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.MyLocation,
+                    contentDescription = if (showUserLocation) "Скрыть моё местоположение" else "Моё местоположение",
+                    tint = if (showUserLocation) LocalKartolikaColors.current.accentTeal
+                    else LocalKartolikaColors.current.iconGray,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
 
         if (perfPanelEnabled) {
             val scope = rememberCoroutineScope()
