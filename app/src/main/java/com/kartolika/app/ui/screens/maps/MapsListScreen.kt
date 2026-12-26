@@ -39,9 +39,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -108,6 +105,7 @@ private val coverColors = listOf(
 )
 private val coverLetterColor = Color(0xFFF2EFE9)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapsListScreen(
     onMapClick: (String) -> Unit,
