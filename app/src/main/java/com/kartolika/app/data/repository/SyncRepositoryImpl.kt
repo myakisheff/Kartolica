@@ -62,7 +62,9 @@ class SyncRepositoryImpl(
      * есть локально — upsert карты снова ставится в очередь (самовосстановление).
      */
     private suspend fun pushPending(): Boolean {
-        val pending = syncDao.pending()
+        var pending = syncDao.pending()
+        backfillPhotoUploads(pending)
+        pending = syncDao.pending()
         if (pending.isEmpty()) return true
         repairedMapOps = 0
         val reEnqueuedMapIds = mutableSetOf<String>()
@@ -121,6 +123,39 @@ class SyncRepositoryImpl(
 
         if (processed.isNotEmpty()) syncDao.deleteByIds(processed)
         return processed.size == pending.size
+    }
+
+    /**
+     * Самовосстановление фото: если фото метки так и не загрузилось в Storage
+     * (сбой сети/RLS при живой строке на сервере) — ставим метку обратно в очередь.
+     * Чтобы не зациклиться, берём только метки, у которых хотя бы одно фото реально
+     * лежит локально, и не дублируем уже стоящие в очереди операции.
+     */
+    private suspend fun backfillPhotoUploads(pending: List<SyncQueueEntity>) {
+        val queuedMarkerIds = pending
+            .filter { it.tableName == SyncTables.MARKERS && it.opType == SyncOps.UPSERT }
+            .mapTo(mutableSetOf()) { it.recordId }
+        var enqueued = 0
+        for (marker in markerDao.pendingPhotoUploads()) {
+            if (!queuedMarkerIds.add(marker.id)) continue
+            val photos = marker.toDomain().photos
+            val hasLocal = photos.any { photo ->
+                photo.remotePath == null && photo.path != null && File(photo.path).exists()
+            }
+            if (!hasLocal) continue
+            syncDao.enqueue(
+                SyncQueueEntity(
+                    tableName = SyncTables.MARKERS,
+                    recordId = marker.id,
+                    opType = SyncOps.UPSERT,
+                    payload = supabaseJson.encodeToString(marker.toDomain().toDto()),
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            enqueued++
+            Log.i(TAG, "photo backfill: метка ${marker.id} снова в очереди — фото без remote-пути")
+        }
+        if (enqueued > 0) Log.i(TAG, "photo backfill: вернул в очередь $enqueued меток с нелокализованными фото")
     }
 
     /** Push одной операции; false — сеть/сервер/RLS (очередь не трогаем). */
