@@ -135,9 +135,13 @@ class SyncRepositoryImpl(
                 SyncTables.MARKERS -> when (op.opType) {
                     SyncOps.DELETE -> client.from(SyncTables.MARKERS).delete { filter { eq("id", op.recordId) } }
                     else -> {
-                        // Фото грузим в Storage ДО upsert строки, чтобы photo_path ссылался на уже существующие объекты
-                        val dto = uploadMarkerPhotos(op.recordId, json.decodeFromString<MarkerDto>(op.payload!!))
-                        client.from(SyncTables.MARKERS).upsert(dto)
+                        // Фото грузим в Storage ДО upsert строки, чтобы photo_path ссылался на уже существующие объекты.
+                        // Если хоть одно фото не загрузилось — строку НЕ пушим: операция остаётся в очереди
+                        // и фото будут ретраиться на следующем синке.
+                        val dto = json.decodeFromString<MarkerDto>(op.payload!!)
+                        val (ready, allUploaded) = uploadMarkerPhotos(op.recordId, dto)
+                        if (!allUploaded) return false
+                        client.from(SyncTables.MARKERS).upsert(ready)
                     }
                 }
             }
@@ -174,16 +178,19 @@ class SyncRepositoryImpl(
     }
 
     /**
-     * Загружает в Storage фото метки без remote-пути и возвращает DTO с обновлённым
-     * photo_path. Сбой одного фото не отменяет остальные и не ломает push строки.
+     * Загружает в Storage фото метки без remote-пути. Возвращает DTO с обновлённым
+     * photo_path и признак «все фото загружены»: при сбое хотя бы одного фото строка
+     * не пушится (операция остаётся в очереди). Сбой одного фото не отменяет попытки
+     * остальных.
      */
-    private suspend fun uploadMarkerPhotos(markerId: String, dto: MarkerDto): MarkerDto {
+    private suspend fun uploadMarkerPhotos(markerId: String, dto: MarkerDto): Pair<MarkerDto, Boolean> {
         val refs = dto.photoPath.toPhotoRefs()
-        if (refs.isEmpty()) return dto
+        if (refs.isEmpty()) return Pair(dto, true)
         ensureStorageBucket()
         val client = SupabaseClientProvider.client
         val uid = ServiceLocator.currentUserId()
         var changed = false
+        var allUploaded = true
         val updated = refs.mapIndexed { i, ref ->
             var r = ref
             val fullFile = r.path?.takeIf { File(it).exists() }
@@ -194,7 +201,10 @@ class SyncRepositoryImpl(
                     r = r.copy(remotePath = key)
                     changed = true
                     Log.d(TAG, "storage: фото $i метки $markerId загружено ($key)")
-                }.onFailure { Log.e(TAG, "storage: не удалось загрузить фото $i метки $markerId", it) }
+                }.onFailure {
+                    allUploaded = false
+                    Log.e(TAG, "storage: не удалось загрузить фото $i метки $markerId", it)
+                }
             }
             val thumbFile = r.thumbPath?.takeIf { File(it).exists() }
             if (r.remoteThumbPath == null && thumbFile != null) {
@@ -203,14 +213,17 @@ class SyncRepositoryImpl(
                     client.storage.from(BUCKET).upload(key, File(thumbFile).readBytes()) { upsert = true }
                     r = r.copy(remoteThumbPath = key)
                     changed = true
-                }.onFailure { Log.e(TAG, "storage: не удалось загрузить миниатюру $i метки $markerId", it) }
+                }.onFailure {
+                    allUploaded = false
+                    Log.e(TAG, "storage: не удалось загрузить миниатюру $i метки $markerId", it)
+                }
             }
             r
         }
-        if (!changed) return dto
+        if (!changed) return Pair(dto, allUploaded)
         // Запоминаем remote-пути локально, чтобы повторный push не перекачивал файлы
         mergeRemotePaths(markerId, updated)
-        return dto.copy(photoPath = updated.toPhotoPathJson())
+        return Pair(dto.copy(photoPath = updated.toPhotoPathJson()), allUploaded)
     }
 
     /** Переносит remote-пути из успешно загруженных ссылок в локальную запись метки. */
