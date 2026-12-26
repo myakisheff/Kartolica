@@ -5,7 +5,6 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
-import kotlin.time.Duration.Companion.seconds
 
 
 object SupabaseClientProvider {
@@ -23,7 +22,13 @@ object SupabaseClientProvider {
             install(Postgrest)
             install(Storage)
             install(Auth)
-            requestTimeout = 60.seconds
+            // Сеть РФ↔Supabase нестабильна: коннект фейлим быстро (быстрее сработает
+            // ретрай), а на общее время запроса отводим 3 минуты — большие фото
+            // по медленному каналу не должны обрываться на 60-й секунде.
+            httpConfig {
+                connectTimeoutMillis = 15_000
+                requestTimeoutMillis = 180_000
+            }
         }
     }
 }
