@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -105,6 +106,33 @@ object YandexStorageProvider {
         return deleted
     }
 
+    /**
+     * GET объекта по публичному URL в локальный файл. Для публичного чтения подпись
+     * не нужна, но OkHttp тот же, поэтому и таймауты единые.
+     */
+    suspend fun download(url: String, dest: File): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        Log.e(TAG, "download $url: HTTP ${resp.code} ${resp.message}")
+                        false
+                    } else {
+                        dest.parentFile?.mkdirs()
+                        dest.outputStream().use { out ->
+                            resp.body?.byteStream()?.copyTo(out) ?: return@use false
+                        }
+                        Log.d(TAG, "download ${dest.absolutePath}: OK")
+                        true
+                    }
+                }
+            } catch (e: IOException) {
+                Log.e(TAG, "download $url: сеть", e)
+                false
+            }
+        }
+    }
+
     private suspend fun listKeys(prefix: String): List<String> {
         val query = "list-type=2&prefix=${URLEncoder.encode(prefix, "UTF-8")}"
         val request = signedRequest("GET", "/$bucket?$query", ByteArray(0), null)
@@ -186,8 +214,11 @@ object YandexStorageProvider {
             append("$dateStamp/$REGION/$SERVICE/aws4_request\n")
             append(sha256Hex(canonicalRequest.toByteArray(Charsets.UTF_8)))
         }
-        // Ключ подписи: HMAC(HMAC(HMAC(HMAC("AWS4"+secret, дата), регион), сервис), "aws4_request")
-        val signingKey = hmacSha256(
+        // Ключ подписи: HMAC(HMAC(HMAC(HMAC("AWS4"+secret, дата), регион), сервис), "aws4_request").
+        // ВАЖНО: все 4 раунда — только derivation; сама подпись = HMAC(ключ, stringToSign).
+        // Раньше stringToSign передавался 4-м раундом цепочки (без "aws4_request") —
+        // Яндекс отвечал 403 SignatureDoesNotMatch (воспроизведено и подтверждено живым PUT).
+        val derivedKey = hmacSha256(
             hmacSha256(
                 hmacSha256(
                     hmacSha256(
@@ -198,9 +229,9 @@ object YandexStorageProvider {
                 ),
                 SERVICE,
             ),
-            stringToSign,
+            "aws4_request",
         )
-        val signature = signingKey.joinToString("") { "%02x".format(it) }
+        val signature = hmacSha256(derivedKey, stringToSign).joinToString("") { "%02x".format(it) }
 
         val builder = Request.Builder()
             .url("$ENDPOINT$pathWithQuery")

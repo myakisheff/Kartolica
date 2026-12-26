@@ -67,6 +67,14 @@ interface MarkerDao {
     @Query("DELETE FROM markers WHERE mapId = :mapId")
     suspend fun deleteByMapId(mapId: String)
 
+    /** Все метки без сортировки — для догрузки фото из бакета. */
+    @Query("SELECT * FROM markers")
+    suspend fun getAll(): List<MarkerEntity>
+
+    /** Точечное обновление photo_path (догрузка фото), остальное не трогаем. */
+    @Query("UPDATE markers SET photoPath = :photoPath WHERE id = :id")
+    suspend fun updatePhotoPath(id: String, photoPath: String?)
+
     /** Перепривязка автора локальных меток к реальному uid после первого входа. */
     @Query("UPDATE markers SET author = :newOwner WHERE author != :newOwner")
     suspend fun rebindAuthor(newOwner: String)

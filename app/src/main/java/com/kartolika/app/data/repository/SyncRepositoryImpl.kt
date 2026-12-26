@@ -10,6 +10,7 @@ import com.kartolika.app.data.local.entity.SyncQueueEntity
 import com.kartolika.app.data.local.entity.SyncStateEntity
 import com.kartolika.app.data.remote.MapDto
 import com.kartolika.app.data.remote.MarkerDto
+import com.kartolika.app.data.remote.PhotoRef
 import com.kartolika.app.data.remote.SupabaseClientProvider
 import com.kartolika.app.data.remote.SyncOps
 import com.kartolika.app.data.remote.SyncTables
@@ -25,6 +26,7 @@ import com.kartolika.app.domain.repository.SyncRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import kotlinx.serialization.json.Json
+import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
 class SyncRepositoryImpl(
@@ -55,6 +57,9 @@ class SyncRepositoryImpl(
             pushOk = pushPending()
         }
         val pullOk = pullMaps() && pullMarkers()
+        // Догрузка фото из бакета: и для только что подтянутых меток, и для тех,
+        // у кого скачивание не удалось при прошлых синках (markerDao.getAll()).
+        if (pullOk) photoBackfillAll()
         return pushOk && pullOk
     }
 
@@ -260,12 +265,70 @@ class SyncRepositoryImpl(
             val remote = dto.toEntity()
             val local = markerDao.getById(remote.id)
             if (local == null || remote.updatedAt > local.updatedAt) {
-                markerDao.upsert(remote)
+                // Фото с публичными URL без локальных копий скачиваем сразу —
+                // UI грузит фото только по локальным path.
+                markerDao.upsert(enrichPhotos(remote))
             }
         }
         syncDao.upsertState(SyncStateEntity(SyncTables.MARKERS, System.currentTimeMillis()))
         Log.i(TAG, "pullMarkers OK: pulled=${dtos.size}")
         return true
+    }
+
+    // ── фото: догрузка из бакета на принимающей стороне ──────────────────────
+
+    /** Возвращает сущность с локальными путями скачанных фото (если скачалось). */
+    private suspend fun enrichPhotos(entity: MarkerEntity): MarkerEntity {
+        val refs = entity.photoPath?.toPhotoRefs() ?: return entity
+        val updated = downloadMissing(entity.id, refs)
+        if (updated === refs) return entity
+        return entity.copy(photoPath = updated.toPhotoPathJson())
+    }
+
+    /**
+     * Догружает фото из бакета для всех меток, у которых есть публичные URL,
+     * но нет локальных файлов. Ловит и неудачи прошлых синков: запускается
+     * после каждого успешного pull. Точечное обновление photo_path не задевает
+     * остальные поля и не создаёт операций в очереди.
+     */
+    private suspend fun photoBackfillAll() {
+        if (!YandexStorageProvider.isConfigured) return
+        var touched = 0
+        for (entity in markerDao.getAll()) {
+            val refs = entity.photoPath?.toPhotoRefs() ?: continue
+            val updated = downloadMissing(entity.id, refs)
+            if (updated !== refs) {
+                markerDao.updatePhotoPath(entity.id, updated.toPhotoPathJson())
+                touched++
+            }
+        }
+        if (touched > 0) Log.i(TAG, "photos: догружено фото у меток: $touched")
+    }
+
+    /** Скачивает отсутствующие локальные копии; возвращает исходный список, если нечего менять. */
+    private suspend fun downloadMissing(markerId: String, refs: List<PhotoRef>): List<PhotoRef> {
+        if (refs.none {
+                    (!it.remotePath.isNullOrBlank() && (it.path == null || !File(it.path).exists())) ||
+                    (!it.remoteThumbPath.isNullOrBlank() && (it.thumbPath == null || !File(it.thumbPath).exists()))
+                }) return refs
+        val out = refs.toMutableList()
+        var changed = false
+        for ((index, ref) in refs.withIndex()) {
+            val fullFile = imageStorage.photoFile(markerId, index)
+            val thumbFile = imageStorage.thumbFile(markerId, index)
+            var newPath = ref.path
+            var newThumb = ref.thumbPath
+            val needFull = !ref.remotePath.isNullOrBlank() && (ref.path == null || !File(ref.path).exists())
+            val needThumb = !ref.remoteThumbPath.isNullOrBlank() && (ref.thumbPath == null || !File(ref.thumbPath).exists())
+            if (needFull && YandexStorageProvider.download(ref.remotePath!!, fullFile)) newPath = fullFile.absolutePath
+            if (needThumb && YandexStorageProvider.download(ref.remoteThumbPath!!, thumbFile)) newThumb = thumbFile.absolutePath
+            if (newPath != ref.path || newThumb != ref.thumbPath) {
+                out[index] = ref.copy(path = newPath, thumbPath = newThumb)
+                changed = true
+                Log.i(TAG, "photos: скачано фото #$index метки $markerId")
+            }
+        }
+        return if (changed) out else refs
     }
 
     companion object {
