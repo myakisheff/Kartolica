@@ -595,6 +595,7 @@ fun MapScreen(
                     // Плитка добавления: пунктирная рамка и «+»
                     if (pickedPhotoUris.size < ImageStorage.MAX_PHOTOS_PER_MARKER) {
                         item {
+                            val dashColor = LocalKartolikaColors.current.accentTeal
                             Box(
                                 modifier = Modifier
                                     .size(72.dp)
@@ -602,7 +603,7 @@ fun MapScreen(
                                     .background(LocalKartolikaColors.current.sheetSurface)
                                     .drawBehind {
                                         drawRoundRect(
-                                            color = LocalKartolikaColors.current.accentTeal,
+                                            color = dashColor,
                                             cornerRadius = CornerRadius(14.dp.toPx()),
                                             style = Stroke(
                                                 width = 1.5.dp.toPx(),
@@ -885,3 +886,7 @@ private fun PhotoViewerDialog(
         }
     }
 }
+
+// Коралл и бейдж удаления фото: одинаковы в обеих темах
+private val AccentCoral = Color(0xFFF2794B)
+private val RemoveBadge = Color(0xCC1F2933)
