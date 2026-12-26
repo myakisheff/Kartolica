@@ -90,8 +90,8 @@ dependencies {
     implementation(libs.postgrest.kt)
     implementation("io.github.jan-tennert.supabase:storage-kt")
 
-    // Ktor — движок для сети (нужен supabase-kt 3.x)
-    implementation("io.ktor:ktor-client-android:3.6.3")
+    // Ktor — движок OkHttp: нативный connect timeout (15 с), ретраи коннекта
+    implementation("io.ktor:ktor-client-okhttp:3.6.3")
     ksp("androidx.room3:room3-compiler:3.0.3")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.exifinterface:exifinterface:1.4.2")
