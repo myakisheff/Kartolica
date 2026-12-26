@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.kartolika.app.data.local.MapThumbnailStorage
+import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.domain.model.MapModel
 import com.kartolika.app.util.StartupTimer
 import java.io.File
@@ -90,17 +91,6 @@ private val dateFormat: DateTimeFormatter =
 private val shortDate: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale("ru")).withZone(ZoneId.systemDefault())
 
-// ── Фиксированная светлая палитра экрана по макету (не зависит от темы) ──
-private val ScreenCream = Color(0xFFF2EFE9)      // фон экрана
-private val CardLavender = Color(0xFFE4E2EC)     // карточки карт и трек переключателя
-private val MintFAB = Color(0xFFB8E0D2)          // FAB
-private val MintToggle = Color(0xFFA9D8C5)       // активная половина переключателя
-private val MintBanner = Color(0xFFE7F2EC)       // счётчик и плашка офлайна
-private val AccentDark = Color(0xFF1F5C4E)       // тёмный чирок: акцентный текст
-private val DotTeal = Color(0xFF1A7A5E)          // точка-маркер карточки
-private val InkDark = Color(0xFF2A2F35)          // заголовки
-private val InkGray = Color(0xFF6E7378)          // даты и подписи
-private val IconGray = Color(0xFF3F4750)         // иконка корзины
 
 private val coverColors = listOf(
     Color(0xFF2E7D6B), // чирок
@@ -148,7 +138,7 @@ fun MapsListScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = ScreenCream,
+        containerColor = LocalKartolikaColors.current.screenBackground,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -182,13 +172,13 @@ fun MapsListScreen(
                             Text(
                                 "Карт пока нет",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = InkDark,
+                                color = LocalKartolikaColors.current.inkDark,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 "Нажми «+», чтобы создать первую",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = InkGray,
+                                color = LocalKartolikaColors.current.inkGray,
                             )
                         }
                     }
@@ -204,7 +194,7 @@ fun MapsListScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     "КОЛЛЕКЦИЯ",
-                                    color = AccentDark,
+                                    color = LocalKartolikaColors.current.accentDark,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 2.sp,
@@ -212,7 +202,7 @@ fun MapsListScreen(
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     "Мои карты",
-                                    color = InkDark,
+                                    color = LocalKartolikaColors.current.inkDark,
                                     fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -347,13 +337,13 @@ private fun MapsListHeader(
             Icon(
                 Icons.Outlined.Menu,
                 contentDescription = "Открыть меню",
-                tint = InkDark,
+                tint = LocalKartolikaColors.current.inkDark,
             )
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             "Картолика",
-            color = InkDark,
+            color = LocalKartolikaColors.current.inkDark,
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
         )
@@ -362,7 +352,7 @@ private fun MapsListHeader(
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp),
                 strokeWidth = 2.dp,
-                color = AccentDark,
+                color = LocalKartolikaColors.current.accentDark,
             )
             Spacer(modifier = Modifier.width(12.dp))
         }
@@ -387,7 +377,7 @@ private fun ViewModeToggle(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(22.dp))
-            .background(CardLavender)
+            .background(LocalKartolikaColors.current.card)
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -395,13 +385,13 @@ private fun ViewModeToggle(
             Icon(
                 Icons.AutoMirrored.Outlined.List,
                 contentDescription = "Показать списком",
-                tint = if (!isGridView) AccentDark else InkGray,
+                tint = if (!isGridView) LocalKartolikaColors.current.accentDark else LocalKartolikaColors.current.inkGray,
                 modifier = Modifier.size(22.dp),
             )
         }
         Spacer(modifier = Modifier.width(4.dp))
         ToggleSegment(active = isGridView, onClick = onGridMode) {
-            GridIcon(tint = if (isGridView) AccentDark else InkGray)
+            GridIcon(tint = if (isGridView) LocalKartolikaColors.current.accentDark else LocalKartolikaColors.current.inkGray)
         }
     }
 }
@@ -415,7 +405,7 @@ private fun ToggleSegment(
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(if (active) MintToggle else Color.Transparent)
+            .background(if (active) LocalKartolikaColors.current.mintActive else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
@@ -448,12 +438,12 @@ private fun CountChip(count: Int) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(MintBanner)
+            .background(LocalKartolikaColors.current.mintBanner)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             text = mapCountText(count),
-            color = AccentDark,
+            color = LocalKartolikaColors.current.accentDark,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -466,20 +456,20 @@ private fun OfflineBanner(count: Int, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
-            .background(MintBanner)
+            .background(LocalKartolikaColors.current.mintBanner)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             Icons.Outlined.Check,
             contentDescription = null,
-            tint = AccentDark,
+            tint = LocalKartolikaColors.current.accentDark,
             modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = offlineBannerText(count),
-            color = AccentDark,
+            color = LocalKartolikaColors.current.accentDark,
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -493,7 +483,7 @@ private fun CreateFab(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
-        color = MintFAB,
+        color = LocalKartolikaColors.current.mintFab,
         shadowElevation = 6.dp,
         modifier = Modifier.size(76.dp),
     ) {
@@ -501,7 +491,7 @@ private fun CreateFab(onClick: () -> Unit) {
             Icon(
                 Icons.Outlined.Add,
                 contentDescription = "Создать карту",
-                tint = AccentDark,
+                tint = LocalKartolikaColors.current.onMint,
                 modifier = Modifier.size(30.dp),
             )
         }
@@ -546,7 +536,7 @@ private fun MapCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(CardLavender)
+            .background(LocalKartolikaColors.current.card)
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -556,7 +546,7 @@ private fun MapCard(
             modifier = Modifier
                 .size(14.dp)
                 .clip(CircleShape)
-                .background(DotTeal),
+                .background(LocalKartolikaColors.current.dotTeal),
         )
 
         Spacer(modifier = Modifier.width(16.dp))
@@ -564,7 +554,7 @@ private fun MapCard(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = map.title,
-                color = InkDark,
+                color = LocalKartolikaColors.current.inkDark,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -573,7 +563,7 @@ private fun MapCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = relativeDateText(map),
-                color = InkGray,
+                color = LocalKartolikaColors.current.inkGray,
                 fontSize = 13.sp,
             )
         }
@@ -582,7 +572,7 @@ private fun MapCard(
             Icon(
                 Icons.Outlined.Delete,
                 contentDescription = "Удалить карту",
-                tint = IconGray,
+                tint = LocalKartolikaColors.current.iconGray,
             )
         }
     }
