@@ -42,6 +42,9 @@ android {
 
     buildTypes {
         release {
+            // Личный проект: релиз подписан debug-ключом, чтобы APK можно было
+            // устанавливать. При выходе в публикацию заменить на боевой keystore.
+            signingConfig = signingConfigs.getByName("debug")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
