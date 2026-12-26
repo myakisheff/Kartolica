@@ -7,6 +7,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -60,19 +62,29 @@ object YandexStorageProvider {
             .build()
     }
 
+    /**
+     * Все сетевые вызовы выполняются на Dispatchers.IO: syncNow крутится на
+     * Compose UI-диспетчере, а блокирующий OkHttp на главном потоке ловит
+     * NetworkOnMainThreadException (StrictMode).
+     */
+
     /** PUT объекта. true — объект залит (ответ 2xx). */
-    fun upload(objectPath: String, bytes: ByteArray, contentType: String): Boolean {
+    suspend fun upload(objectPath: String, bytes: ByteArray, contentType: String): Boolean {
         if (!isConfigured) return false
-        return execute(
-            signedRequest("PUT", "/$bucket/$objectPath", bytes, contentType),
-            "upload $objectPath",
-        )
+        return withContext(Dispatchers.IO) {
+            execute(
+                signedRequest("PUT", "/$bucket/$objectPath", bytes, contentType),
+                "upload $objectPath",
+            )
+        }
     }
 
     /** DELETE объекта. */
-    fun delete(objectPath: String): Boolean {
+    suspend fun delete(objectPath: String): Boolean {
         if (!isConfigured) return false
-        return execute(signedRequest("DELETE", "/$bucket/$objectPath", ByteArray(0), null), "delete $objectPath")
+        return withContext(Dispatchers.IO) {
+            execute(signedRequest("DELETE", "/$bucket/$objectPath", ByteArray(0), null), "delete $objectPath")
+        }
     }
 
     /**
@@ -80,7 +92,7 @@ object YandexStorageProvider {
      * Возвращает число удалённых; при отсутствии права удаления (роль uploader)
      * вернёт 0, это не ошибка синхронизации.
      */
-    fun deleteFolder(authorUid: String, markerId: String): Int {
+    suspend fun deleteFolder(authorUid: String, markerId: String): Int {
         if (!isConfigured) return 0
         val keys = runCatching { listKeys("$authorUid/$markerId/") }.getOrDefault(emptyList())
         var deleted = 0
@@ -90,7 +102,7 @@ object YandexStorageProvider {
         return deleted
     }
 
-    private fun listKeys(prefix: String): List<String> {
+    private suspend fun listKeys(prefix: String): List<String> {
         val query = "list-type=2&prefix=${URLEncoder.encode(prefix, "UTF-8")}"
         val request = signedRequest("GET", "/$bucket?$query", ByteArray(0), null)
         return try {
