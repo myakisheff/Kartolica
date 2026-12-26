@@ -6,6 +6,13 @@ import android.graphics.PointF
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.hardware.GeomagneticField
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -107,6 +114,7 @@ import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.MapObjectTapListener
 import com.yandex.mapkit.map.PlacemarkMapObject
+import com.yandex.mapkit.map.RotationType
 import kotlinx.coroutines.delay
 import java.io.File
 import java.lang.ref.WeakReference
@@ -142,6 +150,24 @@ private fun createdLabel(createdAtMillis: Long): String {
 /**
  * Иконка позиции пользователя: teal-точка с белой обводкой и полупрозрачным ореолом.
  */
+/**
+ * Луч направления взгляда: teal-сектор вверх (север), вращается вокруг точки пользователя.
+ */
+private fun userHeadingBeamBitmap(density: Float): Bitmap {
+    val size = (48 * density).toInt().coerceAtLeast(48)
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val c = size / 2f
+    val r = 24 * density
+    val rect = RectF(c - r, c - r, c + r, c + r)
+    val path = Path()
+    path.moveTo(c, c)
+    path.arcTo(rect, -115f, 50f)
+    path.close()
+    canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x472E7D6B.toInt() })
+    return bitmap
+}
+
 private fun userLocationBitmap(density: Float): Bitmap {
     val size = (52 * density).toInt().coerceAtLeast(52)
     val bitmap = createBitmap(size, size)
@@ -261,9 +287,27 @@ fun MapScreen(
         )
     }
     var showUserLocation by rememberSaveable { mutableStateOf(false) }
-    val userIconStyle = remember { IconStyle().apply { anchor = PointF(0.5f, 0.5f) } }
+    val userIconStyle = remember {
+        IconStyle().apply {
+            anchor = PointF(0.5f, 0.5f)
+            rotationType = RotationType.ROTATE
+        }
+    }
     val userLocationIcon = remember { ImageProvider.fromBitmap(userLocationBitmap(density)) }
     val userPlacemark = remember { mutableStateOf<PlacemarkMapObject?>(null) }
+    val beamIconStyle = remember {
+        IconStyle().apply {
+            anchor = PointF(0.5f, 0.5f)
+            rotationType = RotationType.ROTATE
+        }
+    }
+    val beamIcon = remember { ImageProvider.fromBitmap(userHeadingBeamBitmap(density)) }
+    val beamPlacemark = remember { mutableStateOf<PlacemarkMapObject?>(null) }
+    // Компас есть не на всех устройствах: если датчика нет, луч не показываем
+    val hasCompassSensor = remember {
+        (context.getSystemService(Context.SENSOR_SERVICE) as SensorManager)
+            .getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null
+    }
 
     val requestLocationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -272,21 +316,35 @@ fun MapScreen(
         if (granted) showUserLocation = true
     }
 
-    // Подписка на обновления позиции и метка на карте (жизненный цикл привязан к экрану)
+    // Подписка на обновления позиции и метки на карте (жизненный цикл привязан к экрану)
     DisposableEffect(showUserLocation, hasLocationPermission) {
+        val map = mapView.mapWindow.map
+
+        fun ensurePlacemarks(pt: Point) {
+            if (userPlacemark.value == null) {
+                userPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
+                    setIcon(userLocationIcon, userIconStyle)
+                    zIndex = 100f
+                }
+            }
+            if (hasCompassSensor && beamPlacemark.value == null) {
+                beamPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
+                    setIcon(beamIcon, beamIconStyle)
+                    zIndex = 99f
+                }
+            }
+        }
+
         val listener = object : LocationListener {
             var cameraCentered = false
             override fun onLocationChanged(location: Location) {
                 val pt = Point(location.latitude, location.longitude)
-                val map = mapView.mapWindow.map
                 val pm = userPlacemark.value
                 if (pm == null) {
-                    userPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
-                        setIcon(userLocationIcon, userIconStyle)
-                        zIndex = 100f
-                    }
+                    ensurePlacemarks(pt)
                 } else {
                     pm.geometry = pt
+                    beamPlacemark.value?.geometry = pt
                 }
                 if (!cameraCentered) {
                     cameraCentered = true
@@ -296,6 +354,36 @@ fun MapScreen(
             override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
             override fun onProviderEnabled(provider: String) = Unit
             override fun onProviderDisabled(provider: String) = Unit
+        }
+
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        var lastHeading = -1f
+        val sensorListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                if (rotationSensor == null) return
+                val r = FloatArray(9)
+                val out = FloatArray(9)
+                val orientation = FloatArray(3)
+                SensorManager.getRotationMatrixFromVector(r, event.values)
+                // Экран в портретной ориентации: X экрана -> X устройства, Z -> Z
+                val ok = SensorManager.remapCoordinateSystem(r, SensorManager.AXIS_X, SensorManager.AXIS_Z, out)
+                if (!ok) return
+                SensorManager.getOrientation(out, orientation)
+                var heading = Math.toDegrees(orientation[0].toDouble()).toFloat() % 360f
+                if (heading < 0) heading += 360f
+                // Поправка на магнитное склонение: истинный север
+                userPlacemark.value?.geometry?.let { pt ->
+                    val field = GeomagneticField(pt.latitude.toFloat(), pt.longitude.toFloat(), 0f, System.currentTimeMillis())
+                    heading = (heading + field.declination + 360f) % 360f
+                }
+                // Обновляем только при заметном повороте, чтобы не дёргать карту
+                if (lastHeading < 0f || kotlin.math.abs(heading - lastHeading) > 2f) {
+                    lastHeading = heading
+                    beamPlacemark.value?.setDirection(heading)
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
 
         if (showUserLocation && hasLocationPermission) {
@@ -312,15 +400,9 @@ fun MapScreen(
                 val loc = runCatching { locationManager.getLastKnownLocation(p) }.getOrNull()
                 if (loc != null && (lastLoc == null || loc.accuracy < lastLoc!!.accuracy)) lastLoc = loc
             }
-            val map = mapView.mapWindow.map
             if (lastLoc != null) {
                 val pt = Point(lastLoc!!.latitude, lastLoc!!.longitude)
-                if (userPlacemark.value == null) {
-                    userPlacemark.value = map.mapObjects.addPlacemark(pt).apply {
-                        setIcon(userLocationIcon, userIconStyle)
-                        zIndex = 100f
-                    }
-                }
+                ensurePlacemarks(pt)
                 map.move(CameraPosition(pt, 15f, 0f, 0f))
             }
             for (p in providers) {
@@ -328,11 +410,19 @@ fun MapScreen(
                 if (!enabled) continue
                 runCatching { locationManager.requestLocationUpdates(p, 1000L, 1f, listener) }
             }
+            if (rotationSensor != null) {
+                runCatching {
+                    sensorManager.registerListener(sensorListener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+                }
+            }
         }
 
         onDispose {
             locationManager.removeUpdates(listener)
-            userPlacemark.value?.let { mapView.mapWindow.map.mapObjects.remove(it) }
+            sensorManager.unregisterListener(sensorListener)
+            beamPlacemark.value?.let { map.mapObjects.remove(it) }
+            beamPlacemark.value = null
+            userPlacemark.value?.let { map.mapObjects.remove(it) }
             userPlacemark.value = null
         }
     }
