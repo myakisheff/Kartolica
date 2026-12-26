@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Button
@@ -37,12 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kartolika.app.R
 import com.kartolika.app.ui.theme.LocalKartolikaColors
 import com.kartolika.app.data.local.PerfSettings
 import com.kartolika.app.di.ServiceLocator
@@ -103,16 +104,16 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_theme_system),
+                    Icons.Outlined.Refresh,
                     contentDescription = null,
-                    tint = LocalKartolikaColors.current.accentTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = remember(tick, lastSyncAt) { lastSyncLabel(lastSyncAt) },
                     color = LocalKartolikaColors.current.inkDark,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -155,7 +156,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
                 Text(
                     if (isSyncing) "Синхронизация…" else "Синхронизировать",
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -164,7 +165,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 Text(
                     message,
                     color = if (syncOk) LocalKartolikaColors.current.inkGray else LocalKartolikaColors.current.deleteRed,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -213,18 +214,18 @@ private fun SettingSwitchRow(
         Text(
             label,
             color = LocalKartolikaColors.current.inkDark,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             modifier = Modifier.weight(1f),
         )
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedTrackColor = LocalKartolikaColors.current.accentTeal,
-                checkedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFF2EFE9),
-                uncheckedThumbColor = Color(0xFF8A8578),
-                uncheckedBorderColor = Color(0xFFC9C6BF),
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                uncheckedTrackColor = LocalKartolikaColors.current.offTrack,
+                uncheckedThumbColor = LocalKartolikaColors.current.offThumb,
+                uncheckedBorderColor = LocalKartolikaColors.current.offBorder,
             ),
         )
     }
@@ -236,7 +237,7 @@ private fun SectionLabel(text: String) {
     Text(
         text = text,
         color = LocalKartolikaColors.current.accentDark,
-        fontSize = 12.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 2.sp,
     )
@@ -258,7 +259,7 @@ private fun ThemeSegmented(selected: ThemeMode) {
             Text(
                 option.label,
                 color = if (isSelected) LocalKartolikaColors.current.inkDark else LocalKartolikaColors.current.inkGray,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier
                     .weight(1f)
