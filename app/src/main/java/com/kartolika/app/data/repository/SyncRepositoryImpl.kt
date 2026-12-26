@@ -26,6 +26,7 @@ import com.kartolika.app.di.ServiceLocator
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.storage.storage
 import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -165,6 +166,18 @@ class SyncRepositoryImpl(
         if (enqueued > 0) Log.i(TAG, "photo backfill: вернул в очередь $enqueued меток с нелокализованными фото")
     }
 
+    /** Сеть РФ↔Supabase нестабильна: до трёх попыток загрузки с растущей паузой. */
+    private suspend fun uploadWithRetry(key: String, bytes: ByteArray): Boolean {
+        repeat(UPLOAD_RETRIES) { attempt ->
+            val ok = runCatching {
+                SupabaseClientProvider.client.storage.from(BUCKET).upload(key, bytes) { upsert = true }
+            }.isSuccess
+            if (ok) return true
+            if (attempt < UPLOAD_RETRIES - 1) delay(UPLOAD_RETRY_DELAY_MS * (attempt + 1))
+        }
+        return false
+    }
+
     /** Push одной операции; false — сеть/сервер/RLS (очередь не трогаем). */
     private suspend fun pushOne(op: SyncQueueEntity, processed: MutableList<Long>): Boolean {
         val client = SupabaseClientProvider.client
@@ -237,27 +250,25 @@ class SyncRepositoryImpl(
             var r = ref
             val fullFile = r.path?.takeIf { File(it).exists() }
             if (r.remotePath == null && fullFile != null) {
-                runCatching {
-                    val key = "$uid/$markerId/$i.jpg"
-                    client.storage.from(BUCKET).upload(key, File(fullFile).readBytes()) { upsert = true }
+                val key = "$uid/$markerId/$i.jpg"
+                if (uploadWithRetry(key, File(fullFile).readBytes())) {
                     r = r.copy(remotePath = key)
                     changed = true
                     Log.d(TAG, "storage: фото $i метки $markerId загружено ($key)")
-                }.onFailure {
+                } else {
                     allUploaded = false
-                    Log.e(TAG, "storage: не удалось загрузить фото $i метки $markerId", it)
+                    Log.e(TAG, "storage: не удалось загрузить фото $i метки $markerId (после ретраев)")
                 }
             }
             val thumbFile = r.thumbPath?.takeIf { File(it).exists() }
             if (r.remoteThumbPath == null && thumbFile != null) {
-                runCatching {
-                    val key = "$uid/$markerId/${i}_thumb.jpg"
-                    client.storage.from(BUCKET).upload(key, File(thumbFile).readBytes()) { upsert = true }
+                val key = "$uid/$markerId/${i}_thumb.jpg"
+                if (uploadWithRetry(key, File(thumbFile).readBytes())) {
                     r = r.copy(remoteThumbPath = key)
                     changed = true
-                }.onFailure {
+                } else {
                     allUploaded = false
-                    Log.e(TAG, "storage: не удалось загрузить миниатюру $i метки $markerId", it)
+                    Log.e(TAG, "storage: не удалось загрузить миниатюру $i метки $markerId (после ретраев)")
                 }
             }
             r
@@ -385,5 +396,7 @@ class SyncRepositoryImpl(
     companion object {
         private const val TAG = "KartolikaSync"
         private const val BUCKET = "markers"
+        private const val UPLOAD_RETRIES = 3
+        private const val UPLOAD_RETRY_DELAY_MS = 1_500L
     }
 }
