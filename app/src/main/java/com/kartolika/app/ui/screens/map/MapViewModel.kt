@@ -120,6 +120,7 @@ class MapViewModel(
         viewModelScope.launch {
             try {
                 syncRepository.syncNow()
+                PerfSettings.setLastSyncAt(System.currentTimeMillis())
             } catch (e: Exception) {
                 android.util.Log.e("MapViewModel", "syncNow failed", e)
             }

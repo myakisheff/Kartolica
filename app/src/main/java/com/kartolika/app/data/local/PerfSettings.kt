@@ -38,4 +38,15 @@ object PerfSettings {
         prefs.edit().putBoolean(KEY_PERF_PANEL, value).apply()
         _perfPanelEnabled.value = value
     }
+
+    // Время последней успешной синхронизации (0 — ещё не синхронизировались)
+    private const val KEY_LAST_SYNC = "last_sync_at"
+    private val _lastSyncAt =
+        MutableStateFlow(runCatching { prefs.getLong(KEY_LAST_SYNC, 0L) }.getOrDefault(0L))
+    val lastSyncAt: StateFlow<Long> = _lastSyncAt
+
+    fun setLastSyncAt(millis: Long) {
+        prefs.edit().putLong(KEY_LAST_SYNC, millis).apply()
+        _lastSyncAt.value = millis
+    }
 }
