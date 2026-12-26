@@ -67,6 +67,9 @@ fun AppNavigation() {
 
     var splashVisible by rememberSaveable { mutableStateOf(true) }
 
+    // Название карты для шапки (заполняет MapScreen после загрузки данных)
+    var mapScreenTitle by rememberSaveable { mutableStateOf("") }
+
     // Восстанавливаем сессию Supabase Auth из хранилища (если пользователь входил ранее).
     LaunchedEffect(Unit) {
         StartupTimer.mark("первая компоновка UI")
@@ -107,7 +110,8 @@ fun AppNavigation() {
                         Text(
                             when (currentRoute) {
                                 Routes.SETTINGS -> stringResource(R.string.settings_button)
-                                Routes.MAP -> "Карта"
+                                Routes.MAP ->
+                                    if (mapScreenTitle.isBlank()) "Карта" else mapScreenTitle
                                 Routes.ABOUT -> "О приложении"
                                 else -> stringResource(R.string.app_name)
                             }
@@ -164,6 +168,7 @@ fun AppNavigation() {
                 ) { backStackEntry ->
                     MapScreen(
                         mapId = backStackEntry.arguments?.getString("mapId").orEmpty(),
+                        onTitleChange = { mapScreenTitle = it },
                     )
                 }
 
