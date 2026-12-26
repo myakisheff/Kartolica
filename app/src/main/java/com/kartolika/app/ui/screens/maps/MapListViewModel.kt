@@ -8,10 +8,13 @@ import com.kartolika.app.domain.model.MapModel
 import com.kartolika.app.domain.repository.MapsRepository
 import com.kartolika.app.ui.screens.splash.StartupGate
 import com.kartolika.app.util.StartupTimer
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class MapListViewModel(
     private val mapsRepository: MapsRepository,
