@@ -1037,6 +1037,7 @@ fun MapScreen(
     // Полноэкранный просмотр фото (по тапу на миниатюру в диалоге метки)
     viewingPhotoIndex?.let { startIndex ->
         selectedMarker?.let { marker ->
+            val displayPhotos = marker.photos.filter { !it.path.isNullOrEmpty() }
             PhotoViewerDialog(
                 photos = displayPhotos,
                 initialIndex = startIndex,

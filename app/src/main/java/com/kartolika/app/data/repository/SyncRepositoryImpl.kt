@@ -244,7 +244,7 @@ class SyncRepositoryImpl(
                     changed = true
                 } else if (r.remotePath != null) {
                     runCatching {
-                        val bytes = client.storage.from(BUCKET).download(r.remotePath!!).bytes()
+                        val bytes = client.storage.from(BUCKET).downloadPublic(r.remotePath!!)
                         val saved = imageStorage.persistRemotePhoto(markerId, i, bytes)
                         r = r.copy(path = saved.path, width = saved.width, height = saved.height)
                         changed = true
@@ -259,7 +259,7 @@ class SyncRepositoryImpl(
                     changed = true
                 } else if (r.remoteThumbPath != null) {
                     runCatching {
-                        val bytes = client.storage.from(BUCKET).download(r.remoteThumbPath!!).bytes()
+                        val bytes = client.storage.from(BUCKET).downloadPublic(r.remoteThumbPath!!)
                         r = r.copy(thumbPath = imageStorage.persistRemotePhotoThumb(markerId, i, bytes))
                         changed = true
                     }.onFailure { Log.e(TAG, "storage: не удалось скачать миниатюру $i метки $markerId", it) }
