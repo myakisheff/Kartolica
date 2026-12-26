@@ -35,10 +35,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -70,6 +73,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lineHeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -97,6 +101,10 @@ import com.yandex.mapkit.map.PlacemarkMapObject
 import kotlinx.coroutines.delay
 import java.io.File
 import java.lang.ref.WeakReference
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlin.math.log2
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.graphics.createBitmap
@@ -117,6 +125,23 @@ private val FieldBorder = Color(0xFFD9D6CE)
 private val PlaceholderGrey = Color(0xFFF1EFE9)
 private val PlaceholderIcon = Color(0xFFB8B4A6)
 private val RemoveBadge = Color(0xCC1F2933)
+private val AccentCoral = Color(0xFFF2794B)
+private val DotInactive = Color(0xFFE4E2EC)
+private val DeleteRed = Color(0xFFD0502A)
+private val DividerGrey = Color(0xFFEAE8E1)
+
+/** Подпись даты создания метки: сегодня, вчера или дата. */
+private fun createdLabel(createdAtMillis: Long): String {
+    val created = Instant.ofEpochMilli(createdAtMillis)
+        .atZone(ZoneId.systemDefault())
+        .toLocalDate()
+    val today = LocalDate.now()
+    return when (created) {
+        today -> "Создано сегодня"
+        today.minusDays(1) -> "Создано вчера"
+        else -> "Создано " + created.format(DateTimeFormatter.ofPattern("d MMMM"))
+    }
+}
 
 /**
  * Экран карты. mapId приходит из навигации: MapScreen(mapId = ..., onBack = ...).
@@ -651,68 +676,134 @@ fun MapScreen(
         }
     }
 
-    // Диалог выбранной метки
+    // Шит карточки метки — по макету
     selectedMarker?.let { marker ->
-        AlertDialog(
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { viewModel.dismissMarker() },
-            title = { Text(marker.category ?: "Метка") },
-            text = {
-                Column {
-                    Text("Широта: %.5f".format(marker.lat))
-                    Text("Долгота: %.5f".format(marker.lng))
-                    marker.payload?.takeIf { it.isNotBlank() }?.let { note ->
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Column(
+            sheetState = sheetState,
+            containerColor = SheetWhite,
+            contentColor = InkDark,
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+            ) {
+                // Карусель фото с точками и крестиком закрытия
+                if (marker.photos.isNotEmpty()) {
+                    val pagerState = rememberPagerState { marker.photos.size }
+                    Box {
+                        HorizontalPager(
+                            state = pagerState,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(12.dp)
-                                .heightIn(max = 180.dp)
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            Text(
-                                "Заметка",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                .clip(RoundedCornerShape(20.dp)),
+                        ) { page ->
+                            AsyncImage(
+                                model = File(marker.photos[page].path),
+                                contentDescription = "Фото ${page + 1} из ${marker.photos.size}",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(220.dp)
+                                    .clickable { viewingPhotoIndex = page },
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                note,
-                                style = MaterialTheme.typography.bodyMedium,
+                        }
+                        // Закрыть карточку
+                        Text(
+                            "\u2715",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(RemoveBadge)
+                                .clickable { viewModel.dismissMarker() },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(marker.photos.size) { i ->
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (i == pagerState.currentPage) AccentCoral else DotInactive
+                                    ),
                             )
                         }
                     }
-                    if (marker.photos.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                            marker.photos.forEachIndexed { index, photo ->
-                                photo.thumbPath?.let { thumb ->
-                                    AsyncImage(
-                                        model = File(thumb),
-                                        contentDescription = "Фото метки",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .size(72.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { viewingPhotoIndex = index },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    else {
-                        Text("Photo list is empty")
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteSelectedMarker() }) { Text("Удалить") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissMarker() }) { Text("Закрыть") }
-            },
-        )
+
+                // Название и заметка
+                Text(
+                    text = marker.category ?: "Без названия",
+                    color = InkDark,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                marker.payload?.takeIf { it.isNotBlank() }?.let { note ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = note,
+                        color = InkDark,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                // Дата создания
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = InkGray,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = createdLabel(marker.createdAt),
+                        color = InkGray,
+                        fontSize = 13.sp,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = DividerGrey, thickness = 1.dp)
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Удаление
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { viewModel.deleteSelectedMarker() }
+                        .padding(vertical = 10.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = null,
+                        tint = DeleteRed,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "Удалить",
+                        color = DeleteRed,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
     }
 
     // Полноэкранный просмотр фото (по тапу на миниатюру в диалоге метки)
