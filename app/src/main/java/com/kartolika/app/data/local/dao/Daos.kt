@@ -74,7 +74,7 @@ interface MarkerDao {
      * Метки с фото, у которых нет ни одного non-null remote_path в photo_path:
      * кандидаты на дозагрузку в Storage (самовосстановление после сбоев сети/RLS).
      */
-    @Query("SELECT * FROM markers WHERE photo_path IS NOT NULL AND photo_path NOT LIKE '%\"remote_path\":\"%'")
+    @Query("SELECT * FROM markers WHERE photoPath IS NOT NULL AND photoPath NOT LIKE '%\"remote_path\":\"%'")
     suspend fun pendingPhotoUploads(): List<MarkerEntity>
     /** Удаление всех mock-меток одной строкой (моки не попадают в push). */
     @Query("DELETE FROM markers WHERE category = 'mock'")
