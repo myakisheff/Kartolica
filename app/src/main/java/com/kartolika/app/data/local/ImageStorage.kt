@@ -108,6 +108,13 @@ class ImageStorage(private val context: Context) {
         File(context.filesDir, "markers/$markerId").deleteRecursively()
     }
 
+    /** Локальные файлы фото метки (контракт имён — как в persistPickedPhotos). */
+    fun photoFile(markerId: String, index: Int): File =
+        File(File(context.filesDir, "markers/$markerId"), "$index.jpg")
+
+    fun thumbFile(markerId: String, index: Int): File =
+        File(File(context.filesDir, "markers/$markerId"), "${index}_thumb.jpg")
+
     private fun createThumbnail(source: File, dir: File, index: Int): String? {
         val bitmap = decodeSampled(source, THUMB_SIZE) ?: return null
         val rotated = applyExifRotation(source, bitmap)

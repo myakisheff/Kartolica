@@ -9,6 +9,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -103,6 +104,33 @@ object YandexStorageProvider {
             if (delete(key)) deleted++
         }
         return deleted
+    }
+
+    /**
+     * GET объекта по публичному URL в локальный файл. Для публичного чтения подпись
+     * не нужна, но OkHttp тот же, поэтому и таймауты единые.
+     */
+    suspend fun download(url: String, dest: File): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        Log.e(TAG, "download $url: HTTP ${resp.code} ${resp.message}")
+                        false
+                    } else {
+                        dest.parentFile?.mkdirs()
+                        dest.outputStream().use { out ->
+                            resp.body?.byteStream()?.copyTo(out) ?: return@use false
+                        }
+                        Log.d(TAG, "download ${dest.absolutePath}: OK")
+                        true
+                    }
+                }
+            } catch (e: IOException) {
+                Log.e(TAG, "download $url: сеть", e)
+                false
+            }
+        }
     }
 
     private suspend fun listKeys(prefix: String): List<String> {
