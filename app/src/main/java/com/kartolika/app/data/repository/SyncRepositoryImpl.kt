@@ -206,7 +206,7 @@ class SyncRepositoryImpl(
     }
 
     /** Удаляет объекты фото удалённой метки из бакета (prefix <author>/<markerId>/). */
-    private fun deleteRemotePhotos(op: SyncQueueEntity) {
+    private suspend fun deleteRemotePhotos(op: SyncQueueEntity) {
         val dto = op.payload?.let { runCatching { json.decodeFromString<MarkerDto>(it) }.getOrNull() }
         val author = dto?.author ?: fallbackPhotoAuthor()
         val removed = YandexStorageProvider.deleteFolder(author, op.recordId)

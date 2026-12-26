@@ -10,6 +10,8 @@ import androidx.exifinterface.media.ExifInterface
 import com.kartolika.app.domain.model.MarkerPhoto
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Локальное хранилище фото меток: filesDir/markers/<markerId>/.
@@ -82,8 +84,13 @@ class ImageStorage(private val context: Context) {
      * 2048px, JPEG 85, EXIF-поворот применён), миниатюра — байты локального файла
      * как есть. Возвращает null, если локальный файл недоступен.
      */
-    fun readForUpload(photoPath: String?, thumbPath: String?): Pair<ByteArray, ByteArray>? {
+    suspend fun readForUpload(photoPath: String?, thumbPath: String?): Pair<ByteArray, ByteArray>? {
         val src = photoPath?.let(::File) ?: return null
+        if (!src.exists()) return null
+        return withContext(Dispatchers.IO) { readForUploadOnIo(src, thumbPath) }
+    }
+
+    private fun readForUploadOnIo(src: File, thumbPath: String?): Pair<ByteArray, ByteArray>? {
         if (!src.exists()) return null
         val raw = decodeMaxSide(src, UPLOAD_MAX_SIDE) ?: return null
         val rotated = applyExifRotation(src, raw)
