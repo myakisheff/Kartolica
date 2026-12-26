@@ -1,17 +1,26 @@
 # Kartolica
-An Android app for creating, viewing, and sharing custom maps with markers and photos.
+An Android app for maintaining personal maps with markers and photos. Offline-first: everything works without a network, and synchronization between your devices is triggered manually.
 
 ## Features
-- Create your own maps and add markers with photos.
-- Browse other users’ maps and save places of interest.
-- Work offline: markers are stored locally, and synchronization happens automatically when a network connection is available.
-- Use without registration: in this mode, you can view maps and save markers locally.
+- Create maps and markers with photos (up to 5 photos per marker, with thumbnails).
+- Fully offline: maps and markers are stored locally (Room), synchronization is started with a button in Settings.
+- Sync between the devices of the same account via Supabase (for signed-in users only).
+- Guest mode without registration: view and create maps and markers without sending anything to the server.
+- Location tracking with a direction beam.
 
 ## Tech Stack
-- Kotlin + Android Jetpack.
-- Yandex MapKit.
-- Supabase (database and authentication).
-- Object Storage for media files.
+- Kotlin, Jetpack Compose, Navigation Compose.
+- Yandex MapKit (lite build).
+- Supabase: authentication and PostgreSQL (REST) for synchronization.
+- Room - local database and sync queue.
+- OkHttp/Ktor - network engine with retries.
+- Coil - image loading; exifinterface - correct photo orientation.
+
+## Synchronization (overview)
+- Offline-first: changes are written to the local database and the sync_queue first; push runs during a manual sync.
+- Pull fetches changes by the updated_at timestamp; conflicts are resolved last-write-wins.
+- The queue self-heals: if the parent map is missing on the server, the marker is re-enqueued and follows it.
+- Photos are stored locally only and are not transferred between devices.
 
 ## How to Run
 1. Clone the repository: `git clone <URL>`.
