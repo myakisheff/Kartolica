@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,9 +73,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
 
-// Размер ячейки сетки (сторона квадратной обложки карты)
-private val GRID_CELL_SIZE = 170.dp
+
+// Адаптивная сетка: минимум 2 колонки, ячейка не шире MAX_CELL —
+// на планшетах карточки не раздуваются, на узких экранах всегда 2 в ряд
+private const val GRID_MIN_COLUMNS = 2
+private val GRID_MAX_CELL = 200.dp
+private val GRID_SPACING = 12.dp
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())
@@ -215,8 +222,15 @@ fun MapsListScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (isGridView) {
-                            LazyVerticalGrid(
-                                columns = GridCells.FixedSize(GRID_CELL_SIZE),
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                val available = maxWidth - 40.dp // горизонтальные паддинги сетки
+                                // Число колонок: делим ширину на максимальную ячейку с учётом
+                                // отступов, округляем вверх — ячейки всегда заполняют строку
+                                // целиком, но не превышают лимит; минимум 2 колонки
+                                val rawColumns = ceil((available + GRID_SPACING) / (GRID_MAX_CELL + GRID_SPACING))
+                                val columns = max(GRID_MIN_COLUMNS, rawColumns.toInt())
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(columns),
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = PaddingValues(
                                     start = 20.dp,
@@ -239,6 +253,7 @@ fun MapsListScreen(
                                         onLongClick = { mapToDelete = map },
                                     )
                                 }
+                            }
                             }
                         } else {
                             LazyColumn(
