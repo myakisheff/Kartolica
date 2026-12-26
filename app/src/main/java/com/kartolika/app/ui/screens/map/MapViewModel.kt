@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.kartolika.app.data.local.MockMarkerFactory
+import com.kartolika.app.data.local.PerfSettings
 import com.kartolika.app.di.ServiceLocator
 import com.kartolika.app.domain.model.MapMarkerModel
 import com.kartolika.app.domain.model.MapModel
