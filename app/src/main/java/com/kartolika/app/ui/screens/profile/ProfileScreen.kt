@@ -74,28 +74,8 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun AuthContent(viewModel: ProfileViewModel, modifier: Modifier = Modifier) {
-    // 08a (регистрация) остаётся в прежнем виде, 08 (вход) — по макету
-    var mode by rememberSaveable { mutableStateOf(AuthMode.LOGIN) }
-    if (mode == AuthMode.REGISTER) {
-        RegisterContent(viewModel, onSwitchToLogin = {
-            mode = AuthMode.LOGIN
-            viewModel.clearMessages()
-        }, modifier = modifier)
-    } else {
-        LoginContent(viewModel, onSwitchToRegister = {
-            mode = AuthMode.REGISTER
-            viewModel.clearMessages()
-        }, modifier = modifier)
-    }
-}
-
-/** Вход по макету 08: аватар, капс-заголовок «АККАУНТ», поля с иконками, кнопка «Войти». */
-@Composable
-private fun LoginContent(
-    viewModel: ProfileViewModel,
-    onSwitchToRegister: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+    // Регистрация и вход — одна форма по макету, различаются только тексты и действие
+    var isRegister by rememberSaveable { mutableStateOf(false) }
     val colors = LocalKartolikaColors.current
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -136,14 +116,18 @@ private fun LoginContent(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            "Войдите в Картолику",
+            if (isRegister) "Создать аккаунт" else "Войдите в Картолику",
             color = colors.inkDark,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "Войдите, чтобы сохранять карты на устройстве и синхронизировать их при подключении к сети.",
+            if (isRegister) {
+                "Аккаунт нужен для синхронизации карт и меток между устройствами."
+            } else {
+                "Войдите, чтобы сохранять карты на устройстве и синхронизировать их при подключении к сети."
+            },
             color = colors.inkGray,
             fontSize = 15.sp,
             lineHeight = 22.sp,
@@ -221,7 +205,9 @@ private fun LoginContent(
 
         Spacer(modifier = Modifier.height(20.dp))
         Button(
-            onClick = { viewModel.signIn(email, password) },
+            onClick = {
+                if (isRegister) viewModel.signUp(email, password) else viewModel.signIn(email, password)
+            },
             enabled = !isLoading,
             modifier = Modifier
                 .fillMaxWidth()
@@ -240,111 +226,27 @@ private fun LoginContent(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
-            Text("Войти", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (isRegister) "Зарегистрироваться" else "Войти",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            "Зарегистрироваться",
+            if (isRegister) "Уже есть аккаунт - авторизация" else "Зарегистрироваться",
             color = colors.deleteRed,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .clickable(onClick = onSwitchToRegister)
+                .clickable {
+                    isRegister = !isRegister
+                    viewModel.clearMessages()
+                }
                 .padding(vertical = 6.dp),
         )
-    }
-}
-
-/** Регистрация — прежний вид (08a не меняем). */
-@Composable
-private fun RegisterContent(
-    viewModel: ProfileViewModel,
-    onSwitchToLogin: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    val info by viewModel.info.collectAsStateWithLifecycle()
-    val error by viewModel.error.collectAsStateWithLifecycle()
-    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            "Создать аккаунт",
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Text(
-            "Аккаунт нужен для синхронизации карт и меток между устройствами.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Пароль") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        error?.let { message ->
-            Text(
-                message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        info?.let { message ->
-            Text(
-                message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        Button(
-            onClick = {
-                viewModel.signUp(email, password)
-            },
-            enabled = !isLoading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-            }
-            Text("Зарегистрироваться")
-        }
-
-        TextButton(
-            onClick = onSwitchToLogin,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Уже есть аккаунт - авторизация")
-        }
     }
 }
 
