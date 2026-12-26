@@ -88,6 +88,7 @@ dependencies {
     // supabase
     implementation(platform("io.github.jan-tennert.supabase:bom:3.9.0"))
     implementation(libs.postgrest.kt)
+    implementation("io.github.jan-tennert.supabase:storage-kt")
 
     // Ktor — движок для сети (нужен supabase-kt 3.x)
     implementation("io.ktor:ktor-client-android:3.6.3")

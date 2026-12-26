@@ -35,7 +35,7 @@ object ServiceLocator {
     val imageStorage: ImageStorage by lazy { ImageStorage(appContext) }
 
     val syncRepository: SyncRepository by lazy {
-        SyncRepositoryImpl(database.syncDao(), database.mapDao(), database.markerDao())
+        SyncRepositoryImpl(database.syncDao(), database.mapDao(), database.markerDao(), imageStorage)
     }
 
     val authRepository: AuthRepository by lazy { AuthRepositoryImpl() }
