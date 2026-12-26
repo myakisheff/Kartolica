@@ -93,7 +93,7 @@ class MarkersRepositoryImpl(
                 tableName = SyncTables.MARKERS,
                 recordId = markerId,
                 opType = SyncOps.DELETE,
-                payload = marker?.let { supabaseJson.encodeToString(it.toDto()) },
+                payload = marker?.let { supabaseJson.encodeToString(it.toDomain().toDto()) },
                 createdAt = System.currentTimeMillis(),
             )
         )
