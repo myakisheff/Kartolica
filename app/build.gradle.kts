@@ -38,6 +38,10 @@ android {
         )
         buildConfigField("String", "SUPABASE_URL", "\"${keysProperties["SUPABASE_URL"]}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${keysProperties["SUPABASE_ANON_KEY"]}\"")
+        // Yandex Object Storage (фото меток): пустые значения = функция выключена.
+        buildConfigField("String", "YS3_BUCKET", "\"${keysProperties.getProperty("YS3_BUCKET", "")}\"")
+        buildConfigField("String", "YS3_ACCESS_KEY_ID", "\"${keysProperties.getProperty("YS3_ACCESS_KEY_ID", "")}\"")
+        buildConfigField("String", "YS3_SECRET_ACCESS_KEY", "\"${keysProperties.getProperty("YS3_SECRET_ACCESS_KEY", "")}\"")
     }
 
     buildTypes {

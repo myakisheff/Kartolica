@@ -83,6 +83,9 @@ class MarkersRepositoryImpl(
     }
 
     override suspend fun deleteMarker(markerId: String) {
+        // author нужен push-у для удаления фото из бакета (<uid>/<markerId>/) —
+        // после удаления строки из Room он больше нигде не хранится.
+        val marker = markerDao.getById(markerId)
         markerDao.deleteById(markerId)
         imageStorage.deleteMarkerPhotos(markerId)
         syncDao.enqueue(
@@ -90,7 +93,7 @@ class MarkersRepositoryImpl(
                 tableName = SyncTables.MARKERS,
                 recordId = markerId,
                 opType = SyncOps.DELETE,
-                payload = null,
+                payload = marker?.let { supabaseJson.encodeToString(it.toDto()) },
                 createdAt = System.currentTimeMillis(),
             )
         )

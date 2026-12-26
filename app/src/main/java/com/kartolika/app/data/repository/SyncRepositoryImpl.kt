@@ -1,6 +1,7 @@
 package com.kartolika.app.data.repository
 
 import android.util.Log
+import com.kartolika.app.data.local.ImageStorage
 import com.kartolika.app.data.local.dao.MapDao
 import com.kartolika.app.data.local.entity.MarkerEntity
 import com.kartolika.app.data.local.dao.MarkerDao
@@ -12,11 +13,14 @@ import com.kartolika.app.data.remote.MarkerDto
 import com.kartolika.app.data.remote.SupabaseClientProvider
 import com.kartolika.app.data.remote.SyncOps
 import com.kartolika.app.data.remote.SyncTables
+import com.kartolika.app.data.remote.YandexStorageProvider
 import com.kartolika.app.data.remote.supabaseJson
 import com.kartolika.app.data.remote.toDomain
 import com.kartolika.app.data.remote.toDto
 import com.kartolika.app.data.remote.toEntity
 import com.kartolika.app.data.remote.toIsoTimestamp
+import com.kartolika.app.data.remote.toPhotoPathJson
+import com.kartolika.app.data.remote.toPhotoRefs
 import com.kartolika.app.domain.repository.SyncRepository
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
@@ -27,6 +31,8 @@ class SyncRepositoryImpl(
     private val syncDao: SyncDao,
     private val mapDao: MapDao,
     private val markerDao: MarkerDao,
+    private val imageStorage: ImageStorage,
+    private val fallbackPhotoAuthor: () -> String,
 ) : SyncRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -132,8 +138,14 @@ class SyncRepositoryImpl(
                     else -> client.from(SyncTables.MAPS).upsert(json.decodeFromString<MapDto>(op.payload!!))
                 }
                 SyncTables.MARKERS -> when (op.opType) {
-                    SyncOps.DELETE -> client.from(SyncTables.MARKERS).delete { filter { eq("id", op.recordId) } }
-                    else -> client.from(SyncTables.MARKERS).upsert(json.decodeFromString<MarkerDto>(op.payload!!))
+                    SyncOps.DELETE -> {
+                        client.from(SyncTables.MARKERS).delete { filter { eq("id", op.recordId) } }
+                        // Строка на сервере удалена — чистим фото в бакете, чтобы не
+                        // копить сироты. Если удаление не удалось (нет прав/сеть) —
+                        // не блокируем синхронизацию, остатки досмотрит бэкенд.
+                        deleteRemotePhotos(op)
+                    }
+                    else -> client.from(SyncTables.MARKERS).upsert(prepareMarkerDto(op))
                 }
             }
             processed += op.id
@@ -150,6 +162,55 @@ class SyncRepositoryImpl(
             )
             false
         }
+    }
+
+    /**
+     * Загружает ещё не отправленные фото метки в Yandex Object Storage и вписывает
+     * публичные URL в photo_path. Сбой загрузки фото не блокирует строку метки:
+     * remote_path остаётся пустым, фото догрузится при следующей синхронизации
+     * (photo_path в очереди обновится только после успешной загрузки — поэтому
+     * операция может пере-залить фото ещё раз, PUT идемпотентен).
+     */
+    private suspend fun prepareMarkerDto(op: SyncQueueEntity): MarkerDto {
+        val dto = json.decodeFromString<MarkerDto>(op.payload!!)
+        if (!YandexStorageProvider.isConfigured) return dto
+        val refs = dto.photoPath?.toPhotoRefs() ?: return dto
+        if (refs.none { it.remotePath.isNullOrBlank() && it.path != null }) return dto
+
+        val updated = refs.toMutableList()
+        for (index in refs.indices) {
+            val ref = updated[index]
+            if (!ref.remotePath.isNullOrBlank()) continue
+            val prepared = runCatching { imageStorage.readForUpload(ref.path, ref.thumbPath) }.getOrNull()
+            if (prepared == null) {
+                Log.w(TAG, "photos: нет локального файла фото #$index метки ${dto.id} — пропускаю")
+                continue
+            }
+            val (fullBytes, thumbBytes) = prepared
+            val fullPath = YandexStorageProvider.objectPath(dto.author, dto.id, index, thumb = false)
+            val thumbPath = YandexStorageProvider.objectPath(dto.author, dto.id, index, thumb = true)
+            val ok = YandexStorageProvider.upload(fullPath, fullBytes, "image/jpeg") &&
+                    YandexStorageProvider.upload(thumbPath, thumbBytes, "image/jpeg")
+            if (ok) {
+                updated[index] = ref.copy(
+                    remotePath = YandexStorageProvider.publicUrl(fullPath),
+                    remoteThumbPath = YandexStorageProvider.publicUrl(thumbPath),
+                )
+                Log.i(TAG, "photos: фото #$index метки ${dto.id} залито в бакет ${YandexStorageProvider.bucket}")
+            } else {
+                Log.w(TAG, "photos: фото #$index метки ${dto.id} не залито — попробую при следующем синке")
+            }
+        }
+        val newJson = updated.toPhotoPathJson()
+        return if (newJson != dto.photoPath) dto.copy(photoPath = newJson) else dto
+    }
+
+    /** Удаляет объекты фото удалённой метки из бакета (prefix <author>/<markerId>/). */
+    private fun deleteRemotePhotos(op: SyncQueueEntity) {
+        val dto = op.payload?.let { runCatching { json.decodeFromString<MarkerDto>(it) }.getOrNull() }
+        val author = dto?.author ?: fallbackPhotoAuthor()
+        val removed = YandexStorageProvider.deleteFolder(author, op.recordId)
+        if (removed > 0) Log.i(TAG, "photos: удалено объектов $removed (метка ${op.recordId})")
     }
 
     // ── pull: забираем изменения с последней синхронизации, last-write-wins ───
